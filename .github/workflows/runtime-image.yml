@@ -54,3 +54,55 @@ jobs:
             sleep 2
           done
           exit 1
+      - name: Set up the Trivy scan policy
+        run: |
+          : > "$RUNNER_TEMP/trivy-no-exceptions"
+          printf '{}\n' > "$RUNNER_TEMP/trivy-config.yaml"
+      - name: Scan the production image for High and Critical vulnerabilities
+        id: trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_SCANNERS: vuln
+          TRIVY_IMAGE_SRC: docker
+          TRIVY_IGNOREFILE: ${{ runner.temp }}/trivy-no-exceptions
+        with:
+          version: v0.77.0
+          trivy-config: ${{ runner.temp }}/trivy-config.yaml
+          scan-type: image
+          image-ref: open-connector-runtime-test
+          format: json
+          severity: HIGH,CRITICAL
+          output: ${{ runner.temp }}/trivy-runtime.json
+          exit-code: "1"
+      - name: Summarize findings
+        if: ${{ !cancelled() && steps.trivy.outcome != 'skipped' }}
+        run: |
+          set -euo pipefail
+          report="$RUNNER_TEMP/trivy-runtime.json"
+          jq -e '.SchemaVersion == 2 and .ArtifactType == "container_image"' "$report" >/dev/null
+          {
+            echo "## Trivy findings for the ARM64 production image"
+            echo
+            echo "Open the Open Connector Trivy artifact for the full report. Review docker/Dockerfile and package-lock.json for fixes."
+            echo
+            echo "| Severity | Advisory | Package | Installed | Fixed |"
+            echo "| --- | --- | --- | --- | --- |"
+            jq -r '
+              def cell: tostring | gsub("[\\r\\n]"; " ") | @html | gsub("[|]"; "&#124;")
+                | gsub("\\["; "&#91;") | gsub("\\]"; "&#93;") | gsub("`"; "&#96;");
+              [.Results[]?.Vulnerabilities[]?] as $findings
+              | $findings[:15][]?
+              | [.Severity, .VulnerabilityID, .PkgName, .InstalledVersion,
+                 (if (.FixedVersion // "") == "" then "No fix listed" else .FixedVersion end)]
+              | "| " + (map(cell) | join(" | ")) + " |"
+            ' "$report"
+            echo
+            jq -r '"Total blocking findings: " + ([.Results[]?.Vulnerabilities[]?] | length | tostring)' "$report"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload Open Connector Trivy results
+        if: ${{ !cancelled() && steps.trivy.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: open-connector-trivy-runtime
+          path: ${{ runner.temp }}/trivy-runtime.json
+          if-no-files-found: error
