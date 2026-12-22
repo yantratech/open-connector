@@ -1,4 +1,4 @@
-import type { OAuthProviderContext } from "../provider-runtime.ts";
+import type { OAuthProviderContext } from "../provider-executors.ts";
 
 import { sha256Hex } from "../../core/aws-sigv4.ts";
 import { compactObject, objectArray, optionalString, optionalStringArray } from "../../core/cast.ts";

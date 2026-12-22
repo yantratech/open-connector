@@ -1,5 +1,5 @@
 import type { CredentialValidationResult } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
 
 import { createHash } from "node:crypto";
 import { compactObject, optionalBoolean, optionalRecord, optionalString } from "../../core/cast.ts";
@@ -10,7 +10,7 @@ import {
   providerUserAgent,
 } from "../provider-runtime.ts";
 
-export const unipileValidationPath = "/api/v1/accounts";
+const unipileValidationPath = "/api/v1/accounts";
 
 type UnipileRequestPhase = "validate" | "execute";
 type UnipileActionHandler = (input: Record<string, unknown>, context: UnipileActionContext) => Promise<unknown>;
@@ -130,7 +130,6 @@ export async function validateUnipileCredential(
       accountId: buildUnipileProviderAccountId(dsn, input.apiKey),
       displayName: buildUnipileAccountLabel(dsn),
     },
-    grantedScopes: [],
     metadata: {
       apiBaseUrl: buildUnipileBaseUrl(dsn),
       dsn,
@@ -146,7 +145,7 @@ async function requestUnipileJson(input: UnipileRequestInput): Promise<unknown> 
     const response = await input.fetcher(buildUnipileUrl(input.dsn, input.path, input.query), {
       method: "GET",
       headers: {
-        accept: "application/json",
+        "accept": "application/json",
         "user-agent": providerUserAgent,
         "X-API-KEY": input.apiKey,
       },
@@ -188,9 +187,17 @@ function normalizeUnipileDsn(value: unknown): string {
     throw new ProviderRequestError(400, "dsn is required");
   }
 
-  const withoutProtocol = raw.replace("https://", "").replace("http://", "");
+  // Strip only a leading scheme, in any letter case.
+  const withoutProtocol = raw.replace(/^https?:\/\//iu, "");
   const host = withoutProtocol.split("/")[0]?.trim().toLowerCase();
-  if (!host || host.includes(" ") || host.includes("?")) {
+  // A DSN is a host name with an optional port, such as api1.unipile.com:13111.
+  // Anything else, like the "ftp:" left over from ftp://host, is not a host.
+  const port = /:(\d+)$/u.exec(host)?.[1];
+  if (
+    !host ||
+    !/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::\d+)?$/u.test(host) ||
+    (port !== undefined && (Number(port) < 1 || Number(port) > 65535))
+  ) {
     throw new ProviderRequestError(400, "dsn must be a valid Unipile host");
   }
   return host;
@@ -206,7 +213,10 @@ function buildUnipileAccountLabel(dsn: string): string {
 }
 
 async function readUnipilePayload(response: Response): Promise<unknown> {
-  const text = await response.text().catch(() => "");
+  const text = await response.text().catch((error) => {
+    if (isAbortLikeError(error)) throw error;
+    return "";
+  });
   if (!text.trim()) {
     return null;
   }

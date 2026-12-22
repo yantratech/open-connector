@@ -1,4 +1,8 @@
-import type { ProviderActionHandlerSubset, ProviderRuntimeHandler, OAuthProviderContext } from "../provider-runtime.ts";
+import type {
+  ProviderActionHandlerSubset,
+  ProviderRuntimeHandler,
+  OAuthProviderContext,
+} from "../provider-executors.ts";
 
 import { optionalScalarString, optionalString } from "../../core/cast.ts";
 import { objectArray } from "../../core/cast.ts";

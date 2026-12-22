@@ -1,6 +1,7 @@
 import type { CredentialValidators, ProviderExecutors, ProviderProxyExecutor } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
-import type { OAuthProviderContext } from "../provider-runtime.ts";
+import type { ProviderOAuthRuntime } from "../../oauth/oauth-token.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
+import type { OAuthProviderContext } from "../provider-executors.ts";
 
 import {
   compactObject,
@@ -14,14 +15,22 @@ import {
   optionalStringOrNull,
   requiredRecord,
 } from "../../core/cast.ts";
-import { googleJsonRequest } from "../google-runtime.ts";
-import { defineOAuthProviderExecutors, defineProviderProxy, ProviderRequestError } from "../provider-runtime.ts";
+import { revokeAccessToken } from "../gmail/shared/revocation.ts";
+import {
+  defineGoogleProviderExecutors,
+  googleBearerProxyAuth,
+  googleServiceAccountValidator,
+} from "../googledrive/runtime-auth.ts";
+import { googleJsonRequest } from "../googledrive/runtime-request.ts";
+import { defineProviderProxy } from "../provider-proxy.ts";
+import { ProviderRequestError } from "../provider-runtime.ts";
+import { googleAnalyticsOAuthScopes } from "./scopes.ts";
 
 const service = "google_analytics";
 
-export const googleAnalyticsDataApiBaseUrl = "https://analyticsdata.googleapis.com/v1beta";
-export const googleAnalyticsDataApiAlphaBaseUrl = "https://analyticsdata.googleapis.com/v1alpha";
-export const googleAnalyticsAdminApiBaseUrl = "https://analyticsadmin.googleapis.com/v1beta";
+const googleAnalyticsDataApiBaseUrl = "https://analyticsdata.googleapis.com/v1beta";
+const googleAnalyticsDataApiAlphaBaseUrl = "https://analyticsdata.googleapis.com/v1alpha";
+const googleAnalyticsAdminApiBaseUrl = "https://analyticsadmin.googleapis.com/v1beta";
 
 type GoogleAnalyticsRuntimeDeps = OAuthProviderContext;
 
@@ -30,7 +39,7 @@ type GoogleAnalyticsActionHandler = (
   context: GoogleAnalyticsRuntimeDeps,
 ) => Promise<unknown>;
 
-export const googleAnalyticsActionHandlers: ProviderActionHandlers<"google_analytics", GoogleAnalyticsActionHandler> = {
+const googleAnalyticsActionHandlers: ProviderActionHandlers<"google_analytics", GoogleAnalyticsActionHandler> = {
   list_account_summaries: listAccountSummaries,
   list_properties: listProperties,
   get_metadata: getMetadata,
@@ -61,7 +70,9 @@ export const googleAnalyticsActionHandlers: ProviderActionHandlers<"google_analy
   list_data_streams: listDataStreams,
 };
 
-export const executors: ProviderExecutors = defineOAuthProviderExecutors(service, googleAnalyticsActionHandlers);
+export const executors: ProviderExecutors = defineGoogleProviderExecutors(service, googleAnalyticsActionHandlers, {
+  scopes: googleAnalyticsOAuthScopes,
+});
 
 export const credentialValidators: CredentialValidators = {
   async oauth2(input, { fetcher }) {
@@ -83,6 +94,7 @@ export const credentialValidators: CredentialValidators = {
       },
     };
   },
+  customCredential: googleServiceAccountValidator(service, googleAnalyticsOAuthScopes),
 };
 
 type BusinessReportOrderBy = {
@@ -1217,5 +1229,7 @@ function extractTrailingResourceId(value: string) {
 export const proxy: ProviderProxyExecutor = defineProviderProxy({
   service,
   baseUrl: "https://analyticsdata.googleapis.com/v1beta",
-  auth: { type: "oauth_bearer" },
+  auth: googleBearerProxyAuth(googleAnalyticsOAuthScopes),
 });
+
+export const oauth: ProviderOAuthRuntime = { revokeAccessToken };

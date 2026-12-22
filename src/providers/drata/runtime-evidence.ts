@@ -1,14 +1,10 @@
-import type { ProviderActionHandlerSubset, ProviderRuntimeHandler } from "../provider-runtime.ts";
+import type { ProviderActionHandlerSubset, ProviderRuntimeHandler } from "../provider-executors.ts";
 import type { DrataActionContext } from "./runtime-request.ts";
 
 import { Buffer } from "node:buffer";
 import { compactObject, optionalString } from "../../core/cast.ts";
-import {
-  providerInputError,
-  readTransitFileInput,
-  requiredInputString,
-  requiredResponseRecord,
-} from "../provider-runtime.ts";
+import { readTransitFileInput } from "../provider-files.ts";
+import { providerInputError, requiredInputString, requiredResponseRecord } from "../provider-runtime.ts";
 import { readDrataLegacyList } from "./runtime-legacy.ts";
 import { drataPathId, drataQuery, drataWorkspacePath, requestDrataJson } from "./runtime-request.ts";
 

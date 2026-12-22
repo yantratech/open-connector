@@ -3,7 +3,7 @@ import type { LineActionName } from "./actions.ts";
 import { optionalRecord, optionalString } from "../../core/cast.ts";
 import { createProviderTimeout, ProviderRequestError, providerUserAgent } from "../provider-runtime.ts";
 
-export interface LineCredentialCheck {
+interface LineCredentialCheck {
   providerAccountId?: string;
   accountLabel: string;
   providerScopes: string[];
@@ -136,8 +136,8 @@ async function requestLineObject(input: {
 
   try {
     const headers = new Headers({
-      accept: "application/json",
-      authorization: `Bearer ${input.apiKey}`,
+      "accept": "application/json",
+      "authorization": `Bearer ${input.apiKey}`,
       "user-agent": providerUserAgent,
     });
     if (input.body) {

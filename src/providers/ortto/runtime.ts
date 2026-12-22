@@ -1,6 +1,6 @@
 import type { CredentialValidationResult } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
-import type { ApiKeyProviderContext, ProviderFetch, ProviderRuntimeHandler } from "../provider-runtime.ts";
+import type { ProviderActionHandlers, ApiKeyProviderContext, ProviderRuntimeHandler } from "../provider-executors.ts";
+import type { ProviderFetch } from "../provider-runtime.ts";
 
 import {
   compactObject,
@@ -16,7 +16,7 @@ export interface OrttoContext extends ApiKeyProviderContext {
   region?: string;
 }
 
-export const orttoRegionBaseUrls: Record<OrttoRegion, string> = {
+const orttoRegionBaseUrls: Record<OrttoRegion, string> = {
   default: "https://api.ap3api.com",
   au: "https://api.au.ap3api.com",
   eu: "https://api.eu.ap3api.com",
@@ -73,7 +73,6 @@ export async function validateOrttoCredential(
       accountId: `ortto:${region}`,
       displayName: "Ortto API Key",
     },
-    grantedScopes: [],
     metadata: compactObject({
       apiBaseUrl: orttoRegionBaseUrls[region],
       region,
@@ -113,7 +112,7 @@ function readOrttoRegion(value: unknown): OrttoRegion {
 async function orttoPostJson(
   path: string,
   body: Record<string, unknown>,
-  context: Pick<OrttoContext, "apiKey" | "region" | "fetcher" | "signal">,
+  context: OrttoContext,
   phase: OrttoRequestPhase,
 ): Promise<unknown> {
   let response: Response;
@@ -122,7 +121,7 @@ async function orttoPostJson(
     response = await context.fetcher(new URL(path, orttoRegionBaseUrls[readOrttoRegion(context.region)]), {
       method: "POST",
       headers: {
-        accept: "application/json",
+        "accept": "application/json",
         "content-type": "application/json",
         "user-agent": providerUserAgent,
         "x-api-key": requireOrttoApiKey(context.apiKey),

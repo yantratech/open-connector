@@ -16,6 +16,7 @@ const documentPageProperties = {
 export const drataDocumentsActions: ActionDefinition[] = [
   {
     name: "list_user_documents_v2",
+    operationType: "read" as const,
     description:
       "List documents attached to a user. An empty collection does not prove the parent exists. List-level expansions are not supported.",
     inputSchema: s.object(
@@ -27,6 +28,7 @@ export const drataDocumentsActions: ActionDefinition[] = [
   },
   {
     name: "get_user_document_v2",
+    operationType: "read" as const,
     description: "Get a user document and optionally its download URL.",
     inputSchema: s.object(
       "Get a user document and optionally its download URL.",
@@ -37,6 +39,7 @@ export const drataDocumentsActions: ActionDefinition[] = [
   },
   {
     name: "list_device_documents",
+    operationType: "read" as const,
     description:
       "List documents attached to a device. An empty collection does not prove the parent exists. List-level expansions are not supported.",
     inputSchema: s.object(
@@ -48,6 +51,7 @@ export const drataDocumentsActions: ActionDefinition[] = [
   },
   {
     name: "get_device_document",
+    operationType: "read" as const,
     description: "Get a device document and optionally its download URL.",
     inputSchema: s.object(
       "Get a device document and optionally its download URL.",
@@ -58,6 +62,7 @@ export const drataDocumentsActions: ActionDefinition[] = [
   },
   {
     name: "list_vendor_documents_v2",
+    operationType: "read" as const,
     description:
       "List documents attached to a vendor. An empty collection does not prove the parent exists. List-level expansions are not supported.",
     inputSchema: s.object(
@@ -69,6 +74,7 @@ export const drataDocumentsActions: ActionDefinition[] = [
   },
   {
     name: "get_vendor_document_v2",
+    operationType: "read" as const,
     description: "Get a vendor document and optionally its download URL.",
     inputSchema: s.object(
       "Get a vendor document and optionally its download URL.",
@@ -79,6 +85,7 @@ export const drataDocumentsActions: ActionDefinition[] = [
   },
   {
     name: "list_risk_documents",
+    operationType: "read" as const,
     description:
       "List documents attached to a risk. An empty collection does not prove the parent exists. List-level expansions are not supported.",
     inputSchema: s.object(
@@ -90,6 +97,7 @@ export const drataDocumentsActions: ActionDefinition[] = [
   },
   {
     name: "get_risk_document",
+    operationType: "read" as const,
     description: "Get a risk document and optionally its download URL.",
     inputSchema: s.object(
       "Get a risk document and optionally its download URL.",

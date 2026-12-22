@@ -1,27 +1,36 @@
-import type { ProviderActionName } from "../provider-runtime.ts";
+import type { RuntimeLogger } from "../../core/types.ts";
+import type { ProviderActionName } from "../provider-executors.ts";
 import type { OomolConsoleMemberDirectory } from "./member-directory.ts";
-import type { ConnectionActionPermission, ConnectionPermissionGroupsState } from "./permission-groups.ts";
+import type {
+  ConnectionActionPermission,
+  ConnectionPermissionGroupsState,
+  ConnectionTriggerPermission,
+} from "./permission-groups.ts";
 import type { OomolConsoleEndpoints } from "./request.ts";
 
 import { optionalNumber, optionalRawString } from "../../core/cast.ts";
 import { randomUUIDv7 } from "../../core/uuid-v7.ts";
 import { ProviderRequestError } from "../provider-runtime.ts";
+import { displayPointsPerCredit } from "./billing.ts";
 import {
+  effectiveTriggerPermission,
   parseConnectionPermissionGroups,
   replacePermissionGroupMembers,
   serializeConnectionPermissionGroups,
   toPermissionGroupsView,
 } from "./permission-groups.ts";
 import { requestOomolConsole, requestOomolConsoleWithResponse } from "./request.ts";
+import { encodeSkillPackageName, parseSkillPackages } from "./skill-packages.ts";
 
 export interface OomolConsoleContext {
   apiKey: string;
   teamId?: string;
   fetcher: typeof fetch;
   signal?: AbortSignal;
+  logger?: RuntimeLogger;
 }
 
-export interface OomolConsoleRuntimeDeps {
+interface OomolConsoleRuntimeDeps {
   endpoints: OomolConsoleEndpoints;
   memberDirectory: OomolConsoleMemberDirectory;
   now?: () => number;
@@ -79,7 +88,9 @@ interface BalanceLotView {
   paymentAmount: number | null;
   currency: string | null;
   currentCredit: string;
+  currentPoints: string;
   originalCredit: string;
+  originalPoints: string;
   available: boolean;
   orderNumber: string | null;
   promoCode: string | null;
@@ -90,8 +101,14 @@ interface BalanceLotView {
 interface BalanceView {
   items: BalanceLotView[];
   nextToken: null;
-  total: { originalCredit: string; currentCredit: string } | null;
+  total: {
+    originalCredit: string;
+    originalPoints: string;
+    currentCredit: string;
+    currentPoints: string;
+  } | null;
   deficit: string | null;
+  deficitPoints: string | null;
 }
 
 const dayMs = 24 * 60 * 60 * 1000;
@@ -112,6 +129,60 @@ export async function executeOomolConsoleAction(
   const apiKey = requireApiKey(context);
 
   switch (actionName) {
+    case "list_my_skill_packages": {
+      const payload = asRecord(
+        await requestOomolConsole({
+          endpoints: deps.endpoints,
+          endpoint: "search",
+          path: "/v1/packages/-/my-skills",
+          apiKey,
+          fetcher,
+          query: {
+            q: input.query as string | undefined,
+            lang: input.lang as string | undefined,
+            next: input.cursor as string | undefined,
+            size: input.limit as number,
+          },
+        }),
+        "my skill packages",
+      );
+      return {
+        packages: parseSkillPackages(payload.data),
+        nextCursor: readNullableString(payload.next, "my skill packages next"),
+      };
+    }
+    case "list_team_skill_packages": {
+      const teamId = requireTeamId(context);
+      const payload = asRecord(
+        await requestOomolConsole({
+          endpoints: deps.endpoints,
+          endpoint: "registry",
+          path: `/-/oomol/orgs/${encodeURIComponent(teamId)}/package-infos`,
+          apiKey,
+          fetcher,
+          query: { lang: input.lang as string | undefined },
+        }),
+        "team skill packages",
+      );
+      return { teamId, packages: parseSkillPackages(payload.data) };
+    }
+    case "add_skill_package_to_team":
+    case "remove_skill_package_from_team": {
+      const teamId = requireTeamId(context);
+      const packageName = input.packageName as string;
+      const payload = await requestOomolConsole({
+        endpoints: deps.endpoints,
+        endpoint: "registry",
+        path: `/-/oomol/packages/${encodeSkillPackageName(packageName)}/orgs/${encodeURIComponent(teamId)}`,
+        method: actionName === "add_skill_package_to_team" ? "PUT" : "DELETE",
+        apiKey,
+        fetcher,
+      });
+      if (payload !== undefined && asRecord(payload, "package binding").ok !== true) {
+        throw invalidResponse("package binding did not confirm success");
+      }
+      return { success: true, packageName, teamId };
+    }
     case "get_current_scope": {
       const teamId = requireTeamId(context);
       const team = await getTeam(teamId, apiKey, fetcher, deps.endpoints);
@@ -138,47 +209,57 @@ export async function executeOomolConsoleAction(
     case "get_balance": {
       return {
         scope: "account",
+        displayPointsPerCredit,
         ...(await getAllAvailableBalance(apiKey, fetcher, deps.endpoints)),
       };
     }
     case "get_billing_summary": {
+      const teamId = requireTeamId(context);
       const period = createPeriod(input, deps.now?.() ?? Date.now());
       const [balance, billing, metering] = await Promise.all([
         getAllAvailableBalance(apiKey, fetcher, deps.endpoints),
-        getBillingStats(period, apiKey, fetcher, deps.endpoints),
-        getMeteringStats(period, apiKey, fetcher, deps.endpoints),
+        getBillingStats(period, apiKey, fetcher, deps.endpoints, teamId),
+        getMeteringStats(period, apiKey, fetcher, deps.endpoints, teamId),
       ]);
+      const generalBalanceCredit = sumDecimalStrings(
+        balance.items.filter((lot) => lot.serviceScope === "GENERAL").map((lot) => lot.currentCredit),
+      );
+      const scopedAllowanceCredit = sumDecimalStrings(
+        balance.items
+          .filter((lot) => lot.serviceScope !== "GENERAL" && lot.serviceScope !== "SERVICE_AUTH_LINK")
+          .map((lot) => lot.currentCredit),
+      );
       return {
-        scope: "account",
+        scope: "team",
+        teamId,
+        displayPointsPerCredit,
         period,
-        generalBalanceCredit: sumDecimalStrings(
-          balance.items.filter((lot) => lot.serviceScope === "GENERAL").map((lot) => lot.currentCredit),
-        ),
-        scopedAllowanceCredit: sumDecimalStrings(
-          balance.items
-            .filter((lot) => lot.serviceScope !== "GENERAL" && lot.serviceScope !== "SERVICE_AUTH_LINK")
-            .map((lot) => lot.currentCredit),
-        ),
+        generalBalanceCredit,
+        generalBalancePoints: creditsToPoints(generalBalanceCredit),
+        scopedAllowanceCredit,
+        scopedAllowancePoints: creditsToPoints(scopedAllowanceCredit),
         deficit: balance.deficit,
+        deficitPoints: balance.deficitPoints,
         spentCredit: billing.totalCredit,
+        spentPoints: creditsToPoints(billing.totalCredit),
         meteredEvents: metering.total.eventCount,
       };
     }
     case "get_usage_breakdown": {
+      const teamId = requireTeamId(context);
       const period = createPeriod(input, deps.now?.() ?? Date.now());
-      const metering = await getMeteringStats(period, apiKey, fetcher, deps.endpoints);
-      return { scope: "account", ...metering };
+      const metering = await getMeteringStats(period, apiKey, fetcher, deps.endpoints, teamId);
+      return { scope: "team", teamId, ...metering };
     }
     case "list_members": {
       const teamId = requireTeamId(context);
       const members = await listTeamMembers(teamId, apiKey, fetcher, deps.endpoints);
       return {
-        members: await deps.memberDirectory.enrichMembers(members, apiKey, fetcher),
+        members: await deps.memberDirectory.enrichMembers(members, apiKey, fetcher, context.logger),
       };
     }
     case "list_team_connections": {
       const teamId = requireTeamId(context);
-      await requireTeamManager(teamId, apiKey, fetcher, deps.endpoints);
       return {
         connections: await listTeamConnections(teamId, apiKey, fetcher, deps.endpoints),
       };
@@ -193,7 +274,7 @@ export async function executeOomolConsoleAction(
       );
       return buildPermissionGroupsSnapshot({
         ...permissionContext,
-        members: await deps.memberDirectory.enrichMembers(permissionContext.members, apiKey, fetcher),
+        members: await deps.memberDirectory.enrichMembers(permissionContext.members, apiKey, fetcher, context.logger),
       });
     }
     case "update_connection_default_permission_group":
@@ -230,7 +311,7 @@ export async function executeOomolConsoleAction(
       return requestOomolConsole({
         endpoints: deps.endpoints,
         endpoint: "connector",
-        path: `/v1/connections/by-id/${encodeURIComponent(appId)}/executions`,
+        path: `/v1/apps/by-id/${encodeURIComponent(appId)}/executions`,
         apiKey,
         fetcher,
         teamId,
@@ -255,7 +336,7 @@ async function listTeamConnections(
     await requestOomolConsole({
       endpoints,
       endpoint: "connector",
-      path: "/v1/connections",
+      path: "/v1/apps",
       apiKey,
       fetcher,
       teamId,
@@ -275,7 +356,7 @@ async function getTeamConnection(
     await requestOomolConsole({
       endpoints,
       endpoint: "connector",
-      path: `/v1/connections/by-id/${encodeURIComponent(appId)}`,
+      path: `/v1/apps/by-id/${encodeURIComponent(appId)}`,
       apiKey,
       fetcher,
       teamId,
@@ -431,7 +512,6 @@ async function mutateConnectionPermissionGroups(
       "The Connection permission-group revision is stale; list the permission groups again",
     );
   }
-
   let state = structuredClone(loaded.state);
   let createdGroupId: string | undefined;
   let updatedSourceGroupId: string | undefined;
@@ -439,6 +519,15 @@ async function mutateConnectionPermissionGroups(
   let affectedMemberIds: string[] | undefined;
   switch (actionName) {
     case "update_connection_default_permission_group":
+      state.defaultGroup.triggerPermission ??= effectiveTriggerPermission(state.defaultGroup);
+      if (input.triggerPermission !== undefined)
+        state.defaultGroup.triggerPermission = await parseTriggerPermissionInput(
+          input.triggerPermission,
+          loaded.connection.service,
+          apiKey,
+          fetcher,
+          endpoints,
+        );
       state.defaultGroup.actionPermission = parseActionPermissionInput(input.actionPermission, loaded.availableActions);
       break;
     case "create_connection_permission_group": {
@@ -447,6 +536,16 @@ async function mutateConnectionPermissionGroups(
       const memberIds = parseMemberIdsInput(input.memberIds, loaded.members);
       state.groups.push({
         groupId,
+        triggerPermission:
+          input.triggerPermission === undefined
+            ? { mode: "none" }
+            : await parseTriggerPermissionInput(
+                input.triggerPermission,
+                loaded.connection.service,
+                apiKey,
+                fetcher,
+                endpoints,
+              ),
         name: requireString(input.name, "name"),
         memberIds,
         actionPermission: parseActionPermissionInput(input.actionPermission, loaded.availableActions),
@@ -463,6 +562,15 @@ async function mutateConnectionPermissionGroups(
       updatedSourceGroupId = groupId;
       const memberIds = parseMemberIdsInput(input.memberIds, loaded.members);
       group.name = requireString(input.name, "name");
+      if (input.triggerPermission !== undefined)
+        group.triggerPermission = await parseTriggerPermissionInput(
+          input.triggerPermission,
+          loaded.connection.service,
+          apiKey,
+          fetcher,
+          endpoints,
+        );
+      group.triggerPermission ??= effectiveTriggerPermission(group);
       group.actionPermission = parseActionPermissionInput(input.actionPermission, loaded.availableActions);
       state = replacePermissionGroupMembers(state, groupId, memberIds);
       break;
@@ -479,7 +587,6 @@ async function mutateConnectionPermissionGroups(
       break;
     }
   }
-
   const serialized = serializeConnectionPermissionGroups(
     loaded.policy,
     { appId, service: loaded.connection.service },
@@ -511,7 +618,7 @@ async function mutateConnectionPermissionGroups(
   }
   const snapshot = buildPermissionGroupsSnapshot({
     ...loaded,
-    members: await memberDirectory.enrichMembers(loaded.members, apiKey, fetcher),
+    members: await memberDirectory.enrichMembers(loaded.members, apiKey, fetcher, context.logger),
     revision,
     policy: writtenPolicy,
     state: reparsed.value,
@@ -701,11 +808,13 @@ async function getAllAvailableBalance(
     };
     pages.push(page);
     if (!page.nextToken) {
+      const deficit = pages[0]?.deficit ?? null;
       return {
         items: pages.flatMap((item) => item.items),
         nextToken: null,
         total: pages[0]?.total ?? null,
-        deficit: pages[0]?.deficit ?? null,
+        deficit,
+        deficitPoints: deficit === null ? null : creditsToPoints(deficit),
       };
     }
     if (seenTokens.has(page.nextToken)) {
@@ -720,14 +829,18 @@ async function getAllAvailableBalance(
 
 function parseBalanceLot(value: unknown): BalanceLotView {
   const lot = asRecord(value, "balance lot");
+  const currentCredit = readString(lot.currentCredit, "balance lot.currentCredit");
+  const originalCredit = readString(lot.originalCredit, "balance lot.originalCredit");
   return {
     id: readString(lot.id, "balance lot.id"),
     sourceType: readString(lot.sourceType, "balance lot.sourceType"),
     serviceScope: readString(lot.serviceScope, "balance lot.serviceScope"),
     paymentAmount: readNullableNumber(lot.paymentAmount, "balance lot.paymentAmount"),
     currency: readNullableString(lot.currency, "balance lot.currency"),
-    currentCredit: readString(lot.currentCredit, "balance lot.currentCredit"),
-    originalCredit: readString(lot.originalCredit, "balance lot.originalCredit"),
+    currentCredit,
+    currentPoints: creditsToPoints(currentCredit),
+    originalCredit,
+    originalPoints: creditsToPoints(originalCredit),
     available: readBoolean(lot.available, "balance lot.available"),
     orderNumber: readNullableString(lot.orderNumber, "balance lot.orderNumber"),
     promoCode: readNullableString(lot.promoCode, "balance lot.promoCode"),
@@ -741,9 +854,13 @@ function parseBalanceTotal(value: unknown): BalanceView["total"] {
     return null;
   }
   const total = asRecord(value, "balance total");
+  const originalCredit = readString(total.originalCredit, "balance total.originalCredit");
+  const currentCredit = readString(total.currentCredit, "balance total.currentCredit");
   return {
-    originalCredit: readString(total.originalCredit, "balance total.originalCredit"),
-    currentCredit: readString(total.currentCredit, "balance total.currentCredit"),
+    originalCredit,
+    originalPoints: creditsToPoints(originalCredit),
+    currentCredit,
+    currentPoints: creditsToPoints(currentCredit),
   };
 }
 
@@ -765,12 +882,13 @@ async function getBillingStats(
   apiKey: string,
   fetcher: typeof fetch,
   endpoints: OomolConsoleEndpoints,
+  teamId: string,
 ) {
   const payload = asRecord(
     await requestOomolConsole({
       endpoints,
       endpoint: "insight",
-      path: "/v2/stats/billing",
+      path: `/v2/team/${encodeURIComponent(teamId)}/stats/billing`,
       apiKey,
       fetcher,
       query: {
@@ -791,12 +909,13 @@ async function getMeteringStats(
   apiKey: string,
   fetcher: typeof fetch,
   endpoints: OomolConsoleEndpoints,
+  teamId: string,
 ) {
   const payload = asRecord(
     await requestOomolConsole({
       endpoints,
       endpoint: "insight",
-      path: "/v2/stats/metering",
+      path: `/v2/team/${encodeURIComponent(teamId)}/stats/metering`,
       apiKey,
       fetcher,
       query: {
@@ -863,6 +982,14 @@ function parseSubjectTotals(value: unknown) {
       ),
     ]),
   );
+}
+
+const pointsPerCredit = BigInt(displayPointsPerCredit);
+
+// Scale exact decimal credits without floating-point rounding.
+function creditsToPoints(value: string) {
+  const parsed = parseDecimal(value);
+  return formatDecimal(parsed.integer * pointsPerCredit, parsed.scale);
 }
 
 function sumDecimalStrings(values: string[]) {
@@ -987,4 +1114,31 @@ function compact<T extends Record<string, unknown>>(value: T) {
 
 function invalidResponse(message: string) {
   return new ProviderRequestError(502, `OOMOL Console response is invalid: ${message}`);
+}
+
+async function parseTriggerPermissionInput(
+  value: unknown,
+  service: string,
+  apiKey: string,
+  fetcher: typeof fetch,
+  endpoints: OomolConsoleEndpoints,
+): Promise<ConnectionTriggerPermission> {
+  const permission = asRecord(value, "triggerPermission");
+  if (permission.mode === "all" || permission.mode === "none") return { mode: permission.mode };
+  if (permission.mode !== "selected" || !Array.isArray(permission.triggerIds) || permission.triggerIds.length === 0)
+    throw new ProviderRequestError(400, "triggerPermission is invalid", undefined, "invalid_input");
+  const available = asArray(
+    await requestOomolConsole({
+      endpoints,
+      endpoint: "connector",
+      path: `/v1/providers/${encodeURIComponent(service)}/trigger-permissions`,
+      apiKey,
+      fetcher,
+    }),
+    "Trigger permissions",
+  ).map((item) => asRecord(item, "Trigger permission").id);
+  const triggerIds = permission.triggerIds.map((id) => requireString(id, "triggerId"));
+  if (new Set(triggerIds).size !== triggerIds.length || triggerIds.some((id) => !available.includes(id)))
+    throw new ProviderRequestError(400, "Trigger cannot be selected for this Connection", undefined, "invalid_input");
+  return { mode: "selected", triggerIds: triggerIds.toSorted() };
 }

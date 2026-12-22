@@ -1,6 +1,6 @@
 import type { CredentialValidators, ProviderExecutors, ProviderProxyExecutor } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
-import type { ApiKeyProviderContext } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
+import type { ApiKeyProviderContext } from "../provider-executors.ts";
 
 import {
   compactObject,
@@ -12,9 +12,9 @@ import {
   requiredRecord,
   requiredString,
 } from "../../core/cast.ts";
+import { defineApiKeyProviderExecutors } from "../provider-executors.ts";
+import { defineProviderProxy } from "../provider-proxy.ts";
 import {
-  defineApiKeyProviderExecutors,
-  defineProviderProxy,
   providerInputError,
   ProviderRequestError,
   providerResponseError,
@@ -28,7 +28,7 @@ const boloformsValidationPath = "/signature/get-documents";
 type BoloformsRequestPhase = "validate" | "execute";
 type BoloformsActionHandler = (input: Record<string, unknown>, context: ApiKeyProviderContext) => Promise<unknown>;
 
-export const boloformsActionHandlers: ProviderActionHandlers<"boloforms", BoloformsActionHandler> = {
+const boloformsActionHandlers: ProviderActionHandlers<"boloforms", BoloformsActionHandler> = {
   list_documents(input, context) {
     return listDocuments(input, context);
   },
@@ -65,7 +65,6 @@ export const credentialValidators: CredentialValidators = {
         accountId: service,
         displayName: "BoloForms API Key",
       },
-      grantedScopes: [],
       metadata: {
         apiBaseUrl: boloformsApiBaseUrl,
         validationEndpoint: boloformsValidationPath,
@@ -254,7 +253,7 @@ async function boloformsRequest(input: {
   let payload: unknown;
   try {
     const headers = new Headers({
-      accept: "application/json",
+      "accept": "application/json",
       "user-agent": providerUserAgent,
       "x-api-key": input.apiKey,
     });

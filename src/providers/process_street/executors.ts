@@ -1,6 +1,5 @@
 import type { ProviderExecutors, ProviderProxyExecutor } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
-import type { ApiKeyProviderContext } from "../provider-runtime.ts";
+import type { ProviderActionHandlers, ApiKeyProviderContext } from "../provider-executors.ts";
 
 import {
   compactObject,
@@ -10,9 +9,10 @@ import {
   optionalString,
   requiredString,
 } from "../../core/cast.ts";
+import { defineApiKeyProviderExecutors } from "../provider-executors.ts";
+import { defineProviderProxy } from "../provider-proxy.ts";
 import {
-  defineApiKeyProviderExecutors,
-  defineProviderProxy,
+  runProviderRequest,
   ProviderRequestError,
   providerUserAgent,
   requiredInputString,
@@ -179,34 +179,28 @@ async function requestProcessStreet(input: {
   path: string;
   method: "GET" | "POST" | "PUT";
   params: Record<string, string | undefined>;
-  context: Pick<ApiKeyProviderContext, "apiKey" | "fetcher" | "signal">;
+  context: ApiKeyProviderContext;
   phase: "validate" | "execute";
   body?: Record<string, unknown>;
   allowEmptyBody?: boolean;
 }): Promise<Record<string, unknown>> {
-  let response: Response;
-  try {
-    response = await input.context.fetcher(buildUrl(input.path, input.params), {
+  return runProviderRequest({ signal: input.context.signal, label: "Process Street" }, async (signal) => {
+    const response = await input.context.fetcher(buildUrl(input.path, input.params), {
       method: input.method,
       headers: compactObject({
-        accept: "application/json",
+        "accept": "application/json",
         "content-type": input.body ? "application/json" : undefined,
         "user-agent": providerUserAgent,
         "x-api-key": input.context.apiKey,
       }) as Record<string, string>,
       body: input.body ? JSON.stringify(input.body) : undefined,
-      signal: input.context.signal,
+      signal,
     });
-  } catch (error) {
-    throw new ProviderRequestError(
-      502,
-      error instanceof Error ? `Process Street request failed: ${error.message}` : "Process Street request failed",
-    );
-  }
-  const payload = await readPayload(response, input.allowEmptyBody === true);
-  if (!response.ok) throw createProcessStreetError(response.status, payload, input.phase);
-  if (payload === null && input.allowEmptyBody) return {};
-  return requireRecord(payload, "Process Street returned an invalid payload");
+    const payload = await readPayload(response, input.allowEmptyBody === true);
+    if (!response.ok) throw createProcessStreetError(response.status, payload, input.phase);
+    if (payload === null && input.allowEmptyBody) return {};
+    return requireRecord(payload, "Process Street returned an invalid payload");
+  });
 }
 
 function buildUrl(path: string, params: Record<string, string | undefined>): URL {

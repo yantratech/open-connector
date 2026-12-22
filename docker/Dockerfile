@@ -1,4 +1,4 @@
-FROM node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS base
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS base
 RUN apk add --no-cache --upgrade 'busybox>=1.37.0-r32' 'libcrypto3>=3.5.9-r1' 'libssl3>=3.5.9-r1' 'zlib>=1.4-r0'
 
 FROM base AS build
@@ -6,6 +6,7 @@ WORKDIR /app
 COPY package.json package-lock.json tsconfig.json vitest.config.ts ./
 COPY web ./web
 COPY src ./src
+COPY contracts ./contracts
 COPY scripts ./scripts
 COPY examples ./examples
 RUN npm ci --ignore-scripts
@@ -20,8 +21,9 @@ ENV PORT=3000
 ENV HOST=0.0.0.0
 ENV OOMOL_CONNECT_DATA_DIR=/app/data
 COPY package.json package-lock.json ./
+COPY LICENSE.txt LICENSE-APACHE-2.0.txt NOTICE.md ./
 COPY scripts/healthcheck.ts ./scripts/healthcheck.ts
-COPY scripts/ensure-generated.ts ./scripts/ensure-generated.ts
+COPY scripts/ensure-generated.ts scripts/provider-allowlist.ts ./scripts/
 COPY scripts/runtime-data.ts ./scripts/runtime-data.ts
 COPY migrations ./migrations
 COPY --from=build /app/src ./src

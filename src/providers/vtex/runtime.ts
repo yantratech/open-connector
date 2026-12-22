@@ -1,12 +1,12 @@
 import type { CredentialValidationResult } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
 import type { ProviderFetch } from "../provider-runtime.ts";
 
 import { compactObject, optionalRecord, optionalString, positiveInteger, requiredString } from "../../core/cast.ts";
 import { providerInputError, ProviderRequestError, providerUserAgent } from "../provider-runtime.ts";
 
-export const vtexEnvironment = "vtexcommercestable";
-export const vtexCredentialHelpUrl = "https://developers.vtex.com/docs/guides/api-authentication-using-api-keys";
+const vtexEnvironment = "vtexcommercestable";
+const vtexCredentialHelpUrl = "https://developers.vtex.com/docs/guides/api-authentication-using-api-keys";
 
 type VtexQueryValue = string | number | boolean | readonly string[] | undefined;
 type VtexActionHandler = (input: Record<string, unknown>, context: VtexContext) => Promise<unknown>;
@@ -59,7 +59,6 @@ export async function validateVtexCredential(input: {
       accountId: `vtex:${accountName}.${environment}`,
       displayName: `VTEX ${accountName}`,
     },
-    grantedScopes: [],
     metadata: {
       accountName,
       environment,
@@ -137,7 +136,7 @@ async function requestVtexJson(context: VtexContext, request: VtexRequestInput):
     response = await context.fetcher(url.toString(), {
       method: "GET",
       headers: {
-        accept: "application/json",
+        "accept": "application/json",
         "content-type": "application/json",
         "user-agent": providerUserAgent,
         "x-vtex-api-appkey": context.appKey,

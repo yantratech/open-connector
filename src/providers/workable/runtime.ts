@@ -1,6 +1,6 @@
 import type { CredentialValidationResult } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
-import type { ProviderRuntimeHandler } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
+import type { ProviderRuntimeHandler } from "../provider-executors.ts";
 
 import { compactObject, optionalInteger, optionalRecord, optionalString } from "../../core/cast.ts";
 import {
@@ -9,6 +9,7 @@ import {
   providerUserAgent,
   ProviderRequestError,
   requiredInputString,
+  providerInputError,
 } from "../provider-runtime.ts";
 
 interface WorkableContext {
@@ -114,7 +115,6 @@ export async function validateWorkableCredential(
       accountId: `${subdomain}.workable.com`,
       displayName: `${subdomain}.workable.com`,
     },
-    grantedScopes: [],
     metadata: {
       subdomain,
       apiBaseUrl: buildWorkableApiBaseUrl(subdomain),
@@ -128,17 +128,19 @@ export function normalizeWorkableSubdomain(value: unknown): string {
   if (typeof value !== "string" || value.trim() === "") {
     throw new ProviderRequestError(400, "Workable subdomain is required");
   }
+  // Lowercase first: the scheme and host are case-insensitive, so a pasted
+  // "HTTPS://Acme.Workable.com" names the same account as "acme".
   const host = value
     .trim()
-    .replace("https://", "")
-    .replace("http://", "")
-    .replace(".workable.com", "")
+    .toLowerCase()
+    .replace(/^https?:\/\//u, "")
     .split("/")[0]
-    ?.trim();
+    ?.replace(/\.workable\.com$/u, "")
+    .trim();
   if (!host || host.includes(".") || host.includes(" ") || host.length > 63) {
     throw new ProviderRequestError(400, "Workable subdomain must be a single account subdomain");
   }
-  return host.toLowerCase();
+  return host;
 }
 
 export function buildWorkableApiBaseUrl(subdomain: string): string {
@@ -169,8 +171,8 @@ async function rawWorkableRequest(input: WorkableRequestInput): Promise<Response
     return await input.fetcher(url, {
       method: "GET",
       headers: {
-        accept: "application/json",
-        authorization: `Bearer ${input.apiKey}`,
+        "accept": "application/json",
+        "authorization": `Bearer ${input.apiKey}`,
         "user-agent": providerUserAgent,
       },
       signal: timeout.signal,
@@ -193,13 +195,13 @@ async function buildWorkableError(response: Response, input: WorkableRequestInpu
   const message = extractWorkableErrorMessage(payload) ?? `Workable request failed with ${response.status}`;
   if (response.status === 429) return new ProviderRequestError(429, message);
   if (input.phase === "validate" && [400, 401, 403, 404].includes(response.status)) {
-    return new ProviderRequestError(400, message);
+    return providerInputError(message);
   }
   if (input.phase === "execute" && (response.status === 401 || response.status === 403)) {
     return new ProviderRequestError(401, message);
   }
   if (response.status === 400 || response.status === 422 || (response.status === 404 && input.notFoundAsInvalidInput)) {
-    return new ProviderRequestError(400, message);
+    return providerInputError(message);
   }
   return new ProviderRequestError(response.status || 500, message);
 }

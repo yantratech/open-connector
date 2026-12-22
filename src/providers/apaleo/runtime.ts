@@ -1,8 +1,8 @@
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
-import type { OAuthProviderContext } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
+import type { OAuthProviderContext } from "../provider-executors.ts";
 
 import { compactObject, optionalBoolean, optionalNumber, optionalString } from "../../core/cast.ts";
-import { ProviderRequestError } from "../provider-runtime.ts";
+import { ProviderRequestError, providerInputError } from "../provider-runtime.ts";
 
 export const apaleoApiBaseUrl = "https://api.apaleo.com";
 
@@ -135,9 +135,7 @@ export async function apaleoJsonRequest<T>(options: ApaleoRequestOptions): Promi
   return readApaleoJsonResponse<T>(response);
 }
 
-export async function apaleoHeadExists(
-  options: Omit<ApaleoRequestOptions, "body" | "idempotencyKey">,
-): Promise<boolean> {
+async function apaleoHeadExists(options: Omit<ApaleoRequestOptions, "body" | "idempotencyKey">): Promise<boolean> {
   const response = await options.fetcher(buildApaleoUrl(options.path, options.query).toString(), {
     method: "HEAD",
     headers: buildApaleoHeaders(options.accessToken),
@@ -157,16 +155,16 @@ export async function apaleoHeadExists(
   return true;
 }
 
-export async function apaleoNoContentRequest(options: ApaleoRequestOptions): Promise<{ success: true }> {
+async function apaleoNoContentRequest(options: ApaleoRequestOptions): Promise<{ success: true }> {
   await apaleoJsonRequest(options);
   return { success: true };
 }
 
-export async function createApaleoApiError(response: Response): Promise<ProviderRequestError> {
+async function createApaleoApiError(response: Response): Promise<ProviderRequestError> {
   const message = await readApaleoErrorMessage(response);
 
   if (response.status === 400 || response.status === 422) {
-    return new ProviderRequestError(400, message);
+    return providerInputError(message);
   }
   if (response.status === 401) {
     return new ProviderRequestError(401, message);

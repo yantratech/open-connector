@@ -11,7 +11,7 @@ export const microsoftTextTranslateApiVersion = "3.0";
 
 type RequestPhase = "validate" | "execute";
 
-export interface MicrosoftTextTranslateContext {
+interface MicrosoftTextTranslateContext {
   apiKey: string;
   region?: string;
   fetcher: typeof fetch;
@@ -177,7 +177,7 @@ async function requestMicrosoftTextTranslate(input: MicrosoftTextTranslateReques
 
 function buildHeaders(input: MicrosoftTextTranslateRequestInput): Record<string, string> {
   const headers: Record<string, string> = {
-    accept: "application/json",
+    "accept": "application/json",
     "Ocp-Apim-Subscription-Key": input.context.apiKey,
     "user-agent": providerUserAgent,
   };

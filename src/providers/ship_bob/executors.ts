@@ -1,5 +1,5 @@
 import type { CredentialValidators, ProviderExecutors, ProviderProxyExecutor } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
 
 import {
   optionalBoolean,
@@ -10,13 +10,9 @@ import {
   rawStringOrNull,
   requiredRecord,
 } from "../../core/cast.ts";
-import {
-  createProviderTimeout,
-  defineApiKeyProviderExecutors,
-  defineProviderProxy,
-  providerUserAgent,
-  ProviderRequestError,
-} from "../provider-runtime.ts";
+import { defineApiKeyProviderExecutors } from "../provider-executors.ts";
+import { defineProviderProxy } from "../provider-proxy.ts";
+import { createProviderTimeout, providerUserAgent, ProviderRequestError } from "../provider-runtime.ts";
 
 const service = "ship_bob";
 const shipBobApiBaseUrl = "https://api.shipbob.com";
@@ -41,7 +37,7 @@ interface ShipBobRequestOptions {
 
 type ShipBobActionHandler = (input: Record<string, unknown>, context: ShipBobActionContext) => Promise<unknown>;
 
-export const shipBobActionHandlers: ProviderActionHandlers<"ship_bob", ShipBobActionHandler> = {
+const shipBobActionHandlers: ProviderActionHandlers<"ship_bob", ShipBobActionHandler> = {
   async list_channels(_input, context): Promise<unknown> {
     const payload = await requestShipBobJson({
       context,
@@ -185,8 +181,8 @@ async function requestShipBobJson(options: ShipBobRequestOptions): Promise<unkno
     const response = await options.context.fetcher(url, {
       method: "GET",
       headers: {
-        accept: "application/json",
-        authorization: `Bearer ${options.context.apiKey}`,
+        "accept": "application/json",
+        "authorization": `Bearer ${options.context.apiKey}`,
         "user-agent": providerUserAgent,
       },
       signal: timeout.signal,

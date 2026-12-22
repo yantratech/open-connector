@@ -1,15 +1,11 @@
 import type { CredentialValidators, ProviderExecutors, ProviderProxyExecutor } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
-import type { ApiKeyProviderContext } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
+import type { ApiKeyProviderContext } from "../provider-executors.ts";
 
 import { optionalInteger, optionalNumber, optionalRecord, optionalString } from "../../core/cast.ts";
-import {
-  defineApiKeyProviderExecutors,
-  defineProviderProxy,
-  providerUserAgent,
-  ProviderRequestError,
-  requiredInputString,
-} from "../provider-runtime.ts";
+import { defineApiKeyProviderExecutors } from "../provider-executors.ts";
+import { defineProviderProxy } from "../provider-proxy.ts";
+import { providerUserAgent, ProviderRequestError, requiredInputString } from "../provider-runtime.ts";
 
 const service = "findymail";
 const findymailApiBaseUrl = "https://app.findymail.com";
@@ -17,7 +13,7 @@ const findymailApiBaseUrl = "https://app.findymail.com";
 type FindymailActionContext = ApiKeyProviderContext;
 type FindymailActionHandler = (input: Record<string, unknown>, context: FindymailActionContext) => Promise<unknown>;
 
-export const findymailActionHandlers: ProviderActionHandlers<"findymail", FindymailActionHandler> = {
+const findymailActionHandlers: ProviderActionHandlers<"findymail", FindymailActionHandler> = {
   get_credits(_input, context) {
     return getCredits(context);
   },
@@ -58,7 +54,6 @@ export const credentialValidators: CredentialValidators = {
         accountId: "api_key",
         displayName: "Findymail API Key",
       },
-      grantedScopes: [],
       metadata: {
         apiBaseUrl: findymailApiBaseUrl,
         validationEndpoint: "/api/credits",

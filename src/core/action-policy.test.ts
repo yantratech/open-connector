@@ -8,6 +8,7 @@ const action: ActionDefinition = {
   service: "github",
   name: "create_issue",
   description: "Create an issue.",
+  operationType: "write",
   requiredScopes: [],
   providerPermissions: [],
   inputSchema: { type: "object" },
@@ -326,7 +327,7 @@ describe("ActionPolicyService", () => {
 
     for (const snapshot of unrestricted) {
       expect(snapshot.evaluateConnection()).toEqual({ allowed: true, checks: [] });
-      expect(snapshot.evaluateConnection(workConnectionId)).toEqual({ allowed: true, checks: [] });
+      expect(snapshot.evaluateConnection({ id: workConnectionId })).toEqual({ allowed: true, checks: [] });
       expect(snapshot.evaluate(action)).toEqual({ allowed: true, checks: [] });
     }
   });
@@ -339,15 +340,15 @@ describe("ActionPolicyService", () => {
       allowedConnections: [workConnectionId, defaultConnectionId],
     });
 
-    expect(snapshot.evaluateConnection(workConnectionId)).toEqual({
+    expect(snapshot.evaluateConnection({ id: workConnectionId })).toEqual({
       allowed: true,
       checks: [{ source: "token", outcome: "allow_match", rule: workConnectionId }],
     });
-    expect(snapshot.evaluateConnection(defaultConnectionId)).toEqual({
+    expect(snapshot.evaluateConnection({ id: defaultConnectionId })).toEqual({
       allowed: true,
       checks: [{ source: "token", outcome: "allow_match", rule: defaultConnectionId }],
     });
-    expect(snapshot.evaluateConnection(otherConnectionId)).toMatchObject({
+    expect(snapshot.evaluateConnection({ id: otherConnectionId })).toMatchObject({
       allowed: false,
       code: "connection_not_allowed",
       checks: [{ source: "token", outcome: "allow_miss" }],
@@ -372,10 +373,71 @@ describe("ActionPolicyService", () => {
       allowed: false,
       code: "connection_not_allowed",
     });
-    expect(snapshot.evaluateConnection(defaultConnectionId)).toMatchObject({
+    expect(snapshot.evaluateConnection({ id: defaultConnectionId })).toMatchObject({
       allowed: false,
       code: "connection_not_allowed",
     });
-    expect(snapshot.evaluateConnection(workConnectionId)).toMatchObject({ allowed: true });
+    expect(snapshot.evaluateConnection({ id: workConnectionId })).toMatchObject({ allowed: true });
+  });
+});
+
+describe("Trigger policy", () => {
+  const rules = { allowedActions: [], blockedActions: [], allowedProxies: [], blockedProxies: [] };
+  it("grants Triggers independently and denies legacy tokens by default", () => {
+    const service = new ActionPolicyService();
+    expect(
+      service.createSnapshot(rules, { ...rules, allowedProxies: ["*"] }).evaluateTrigger("github.on_repo_event"),
+    ).toMatchObject({ allowed: false, code: "trigger_not_allowed" });
+    const token = { ...rules, blockedActions: ["*"], allowedTriggers: ["github.on_repo_event"] };
+    expect(service.createSnapshot(rules, token).evaluateTrigger("github.on_repo_event").allowed).toBe(true);
+    expect(service.createSnapshot(rules, token).evaluateTrigger("github.watch_pull_request").allowed).toBe(false);
+    expect(service.createSnapshot(rules, token).evaluateProxy("github").allowed).toBe(false);
+    expect(service.createSnapshot(rules, token).evaluate(action).allowed).toBe(false);
+  });
+  it("intersects deployment and runtime grants and gives block rules priority", () => {
+    const service = new ActionPolicyService({ allowedTriggers: ["gmail.*"] });
+    const token = { ...rules, allowedTriggers: ["*"] };
+    expect(
+      service
+        .createSnapshot({ ...rules, blockedTriggers: ["github.*"] }, token)
+        .evaluateTrigger("github.on_repo_event"),
+    ).toMatchObject({ allowed: false, code: "trigger_blocked" });
+    expect(
+      service
+        .createSnapshot({ ...rules, allowedTriggers: ["gmail.other"] }, token)
+        .evaluateTrigger("gmail.on_message_received"),
+    ).toMatchObject({ allowed: false, code: "trigger_not_allowed" });
+    expect(service.createSnapshot(rules, token).evaluateTrigger("gmail.on_message_received").allowed).toBe(true);
+  });
+
+  describe("connection scope", () => {
+    const base = { allowedActions: [], blockedActions: [], allowedProxies: [], allowedConnections: [] };
+    const mine = { id: workConnectionId, scope: "tenant-a" };
+    const theirs = { id: otherConnectionId, scope: "tenant-b" };
+    const unscoped = { id: defaultConnectionId };
+
+    it("lets a scoped token use only connections of its own scope, whatever the allowlist says", () => {
+      const snapshot = new ActionPolicyService().createSnapshot(undefined, { ...base, scope: "tenant-a" });
+      expect(snapshot.evaluateConnection(mine).allowed).toBe(true);
+      expect(snapshot.evaluateConnection(theirs)).toMatchObject({ allowed: false, code: "connection_not_allowed" });
+      expect(snapshot.evaluateConnection(unscoped).allowed).toBe(false);
+      const listed = new ActionPolicyService().createSnapshot(undefined, {
+        ...base,
+        scope: "tenant-a",
+        allowedConnections: [theirs.id],
+      });
+      expect(listed.evaluateConnection(theirs).allowed).toBe(false);
+    });
+
+    it("confines an unscoped token, and a request without any token record, to unscoped connections", () => {
+      for (const snapshot of [
+        new ActionPolicyService().createSnapshot(undefined, base),
+        new ActionPolicyService().createSnapshot(),
+      ]) {
+        expect(snapshot.within).toEqual({ scope: undefined });
+        expect(snapshot.evaluateConnection(unscoped).allowed).toBe(true);
+        expect(snapshot.evaluateConnection(mine).allowed).toBe(false);
+      }
+    });
   });
 });

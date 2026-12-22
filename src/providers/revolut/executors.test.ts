@@ -1,4 +1,4 @@
-import type { OAuthProviderContext } from "../provider-runtime.ts";
+import type { OAuthProviderContext } from "../provider-executors.ts";
 
 import { describe, expect, it, vi } from "vitest";
 import { provider } from "./definition.ts";

@@ -9,7 +9,7 @@ import {
 
 export const screendeskApiBaseUrl = "https://app.screendesk.io/api/v2";
 
-export interface ScreendeskContext {
+interface ScreendeskContext {
   apiKey: string;
   fetcher: typeof fetch;
   signal?: AbortSignal;
@@ -100,8 +100,8 @@ async function requestScreendesk(input: ScreendeskRequestInput): Promise<unknown
     const response = await input.context.fetcher(url, {
       method: input.method ?? "GET",
       headers: {
-        accept: "application/json",
-        authorization: `Bearer ${input.context.apiKey}`,
+        "accept": "application/json",
+        "authorization": `Bearer ${input.context.apiKey}`,
         "user-agent": providerUserAgent,
         ...(input.body ? { "content-type": "application/json" } : {}),
       },

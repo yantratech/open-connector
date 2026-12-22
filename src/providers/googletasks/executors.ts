@@ -1,6 +1,7 @@
-import type { CredentialValidators, ProviderExecutors } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
-import type { OAuthProviderContext } from "../provider-runtime.ts";
+import type { CredentialValidators, ProviderExecutors, ProviderProxyExecutor } from "../../core/types.ts";
+import type { ProviderOAuthRuntime } from "../../oauth/oauth-token.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
+import type { OAuthProviderContext } from "../provider-executors.ts";
 
 import {
   compactObject,
@@ -10,10 +11,18 @@ import {
   pickOptionalInteger,
   pickOptionalString,
 } from "../../core/cast.ts";
-import { googleJsonRequest, googleRequest } from "../google-runtime.ts";
-import { defineOAuthProviderExecutors, ProviderRequestError } from "../provider-runtime.ts";
+import { revokeAccessToken } from "../gmail/shared/revocation.ts";
+import {
+  defineGoogleProviderExecutors,
+  googleBearerProxyAuth,
+  googleServiceAccountValidator,
+} from "../googledrive/runtime-auth.ts";
+import { googleJsonRequest, googleRequest } from "../googledrive/runtime-request.ts";
+import { defineProviderProxy } from "../provider-proxy.ts";
+import { ProviderRequestError } from "../provider-runtime.ts";
+import { googleTasksOAuthScopes } from "./scopes.ts";
 
-export const googleTasksApiBaseUrl = "https://tasks.googleapis.com/tasks/v1";
+const googleTasksApiBaseUrl = "https://tasks.googleapis.com/tasks/v1";
 
 const service = "googletasks";
 const googleUserInfoUrl = "https://www.googleapis.com/oauth2/v3/userinfo";
@@ -102,7 +111,7 @@ interface NormalizedTaskList {
   selfLink: string | null;
 }
 
-export const googleTasksActionHandlers: ProviderActionHandlers<"googletasks", GoogleTasksActionHandler> = {
+const googleTasksActionHandlers: ProviderActionHandlers<"googletasks", GoogleTasksActionHandler> = {
   list_task_lists: listTaskLists,
   get_task_list: getTaskList,
   create_task_list: createTaskList,
@@ -121,7 +130,16 @@ export const googleTasksActionHandlers: ProviderActionHandlers<"googletasks", Go
   clear_tasks: clearTasks,
 };
 
-export const executors: ProviderExecutors = defineOAuthProviderExecutors(service, googleTasksActionHandlers);
+export const executors: ProviderExecutors = defineGoogleProviderExecutors(service, googleTasksActionHandlers, {
+  scopes: googleTasksOAuthScopes,
+});
+
+export const proxy: ProviderProxyExecutor = defineProviderProxy({
+  service,
+  baseUrl: googleTasksApiBaseUrl,
+  auth: googleBearerProxyAuth(googleTasksOAuthScopes),
+  skipDnsValidation: true,
+});
 
 export const credentialValidators: CredentialValidators = {
   async oauth2(input, { fetcher, signal }) {
@@ -144,6 +162,7 @@ export const credentialValidators: CredentialValidators = {
       },
     };
   },
+  customCredential: googleServiceAccountValidator(service, googleTasksOAuthScopes),
 };
 
 async function listTaskLists(input: Record<string, unknown>, context: GoogleTasksRuntimeContext) {
@@ -676,3 +695,5 @@ function stringifyBoolean(value: boolean | undefined): string | undefined {
 function stringifyInteger(value: number | undefined): string | undefined {
   return value === undefined ? undefined : String(value);
 }
+
+export const oauth: ProviderOAuthRuntime = { revokeAccessToken };

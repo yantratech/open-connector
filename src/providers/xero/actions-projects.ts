@@ -6,6 +6,7 @@ import { defineProviderAction } from "../../core/provider-definition.ts";
 export const xeroProjectActions: ActionDefinition[] = [
   {
     name: "list_projects",
+    operationType: "read" as const,
     description: "List projects. Uses the selected organisation and preserves Xero response metadata.",
     requiredScopes: ["projects.read"],
     inputSchema: s.object(
@@ -25,6 +26,7 @@ export const xeroProjectActions: ActionDefinition[] = [
   },
   {
     name: "get_project",
+    operationType: "read" as const,
     description: "Get project. Uses the selected organisation and preserves Xero response metadata.",
     requiredScopes: ["projects.read"],
     inputSchema: s.object(
@@ -37,6 +39,7 @@ export const xeroProjectActions: ActionDefinition[] = [
   },
   {
     name: "create_project",
+    operationType: "write" as const,
     description: "Create project. Uses the selected organisation and preserves Xero response metadata.",
     requiredScopes: ["projects"],
     inputSchema: s.object(
@@ -56,6 +59,7 @@ export const xeroProjectActions: ActionDefinition[] = [
   },
   {
     name: "update_project",
+    operationType: "write" as const,
     description: "Update project. Replaces the documented writable fields; omitted optional fields may be cleared.",
     requiredScopes: ["projects"],
     inputSchema: s.object(
@@ -76,6 +80,7 @@ export const xeroProjectActions: ActionDefinition[] = [
   },
   {
     name: "list_project_users",
+    operationType: "read" as const,
     description: "List project users. Uses the selected organisation and preserves Xero response metadata.",
     requiredScopes: ["projects.read"],
     inputSchema: s.object(
@@ -92,6 +97,7 @@ export const xeroProjectActions: ActionDefinition[] = [
   },
   {
     name: "list_project_tasks",
+    operationType: "read" as const,
     description: "List project tasks. Uses the selected organisation and preserves Xero response metadata.",
     requiredScopes: ["projects.read"],
     inputSchema: s.object(
@@ -111,6 +117,7 @@ export const xeroProjectActions: ActionDefinition[] = [
   },
   {
     name: "get_project_task",
+    operationType: "read" as const,
     description: "Get project task. Uses the selected organisation and preserves Xero response metadata.",
     requiredScopes: ["projects.read"],
     inputSchema: s.object(
@@ -127,6 +134,7 @@ export const xeroProjectActions: ActionDefinition[] = [
   },
   {
     name: "create_project_task",
+    operationType: "write" as const,
     description: "Create project task. Uses the selected organisation and preserves Xero response metadata.",
     requiredScopes: ["projects"],
     inputSchema: s.object(
@@ -150,6 +158,7 @@ export const xeroProjectActions: ActionDefinition[] = [
   },
   {
     name: "update_project_task",
+    operationType: "write" as const,
     description:
       "Update project task. Replaces the documented writable fields; omitted optional fields may be cleared.",
     requiredScopes: ["projects"],
@@ -175,6 +184,7 @@ export const xeroProjectActions: ActionDefinition[] = [
   },
   {
     name: "delete_project_task",
+    operationType: "destructive" as const,
     description: "Delete project task. Permanently removes this project record.",
     requiredScopes: ["projects"],
     inputSchema: s.object(
@@ -191,6 +201,7 @@ export const xeroProjectActions: ActionDefinition[] = [
   },
   {
     name: "list_time_entries",
+    operationType: "read" as const,
     description: "List time entries. Uses the selected organisation and preserves Xero response metadata.",
     requiredScopes: ["projects.read"],
     inputSchema: s.object(
@@ -216,6 +227,7 @@ export const xeroProjectActions: ActionDefinition[] = [
   },
   {
     name: "get_time_entry",
+    operationType: "read" as const,
     description: "Get time entry. Uses the selected organisation and preserves Xero response metadata.",
     requiredScopes: ["projects.read"],
     inputSchema: s.object(
@@ -232,6 +244,7 @@ export const xeroProjectActions: ActionDefinition[] = [
   },
   {
     name: "create_time_entry",
+    operationType: "write" as const,
     description: "Create time entry. Uses the selected organisation and preserves Xero response metadata.",
     requiredScopes: ["projects"],
     inputSchema: s.object(
@@ -253,6 +266,7 @@ export const xeroProjectActions: ActionDefinition[] = [
   },
   {
     name: "update_time_entry",
+    operationType: "write" as const,
     description: "Update time entry. Replaces the documented writable fields; omitted optional fields may be cleared.",
     requiredScopes: ["projects"],
     inputSchema: s.object(
@@ -275,6 +289,7 @@ export const xeroProjectActions: ActionDefinition[] = [
   },
   {
     name: "delete_time_entry",
+    operationType: "destructive" as const,
     description: "Delete time entry. Permanently removes this project record.",
     requiredScopes: ["projects"],
     inputSchema: s.object(

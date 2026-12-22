@@ -1,11 +1,11 @@
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
-import type { ProviderRuntimeHandler } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
+import type { ProviderRuntimeHandler } from "../provider-executors.ts";
 
 import { optionalString } from "../../core/cast.ts";
 import { withMcpClient } from "../mcp-client.ts";
 import { ProviderRequestError } from "../provider-runtime.ts";
 
-const cloudflareDocsMcpUrl = "https://docs.mcp.cloudflare.com/mcp";
+export const cloudflareDocsMcpUrl = "https://docs.mcp.cloudflare.com/mcp";
 
 export interface CloudflareDocsActionContext {
   fetcher?: typeof fetch;
@@ -24,7 +24,7 @@ export const cloudflareDocsActionHandlers: ProviderActionHandlers<
   },
 };
 
-export async function searchCloudflareDocumentation(
+async function searchCloudflareDocumentation(
   input: Record<string, unknown>,
   context: CloudflareDocsActionContext,
 ): Promise<Record<string, unknown>> {
@@ -36,7 +36,7 @@ export async function searchCloudflareDocumentation(
   return callCloudflareDocsTool("search_cloudflare_documentation", { query }, context);
 }
 
-export async function getPagesToWorkersMigrationGuide(
+async function getPagesToWorkersMigrationGuide(
   input: Record<string, unknown>,
   context: CloudflareDocsActionContext,
 ): Promise<Record<string, unknown>> {

@@ -4,23 +4,26 @@ import type {
   ProviderExecutors,
   ProviderProxyExecutor,
 } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
 
 import { Buffer } from "node:buffer";
 import { createHash, createHmac } from "node:crypto";
 import { compactObject, optionalRecord, optionalString, requiredRecord } from "../../core/cast.ts";
+import { requireApiKeyCredential } from "../provider-credentials.ts";
+import { defineProviderExecutors } from "../provider-executors.ts";
 import {
-  createProviderFetch,
   createProviderProxyUrl,
-  defineProviderExecutors,
   normalizeProviderProxyHeaders,
-  ProviderRequestError,
-  providerUserAgent,
   readProviderProxyErrorMessage,
   readProviderProxyResponse,
-  requireApiKeyCredential,
-  requiredInputString,
   toProviderProxyError,
+} from "../provider-proxy.ts";
+import {
+  createProviderFetch,
+  ProviderRequestError,
+  providerUserAgent,
+  requiredInputString,
+  defaultProviderRequestTimeoutMs,
 } from "../provider-runtime.ts";
 
 const service = "feishu_custom_bot";
@@ -28,7 +31,6 @@ const feishuCustomBotApiBaseUrl = "https://open.feishu.cn";
 const feishuCustomBotWebhookPathPrefix = "/open-apis/bot/v2/hook/";
 const feishuCustomBotAllowedWebhookHosts = new Set([new URL(feishuCustomBotApiBaseUrl).host]);
 const feishuCustomBotMaxPayloadBytes = 20 * 1024;
-const feishuCustomBotRequestTimeoutMs = 30_000;
 
 const feishuCustomBotFetch = createProviderFetch({ skipDnsValidation: true });
 const feishuCustomBotProbeBadRequestCode = 9499;
@@ -80,62 +82,61 @@ type FeishuCustomBotActionHandler = (
   context: FeishuCustomBotActionContext,
 ) => Promise<unknown>;
 
-export const feishuCustomBotActionHandlers: ProviderActionHandlers<"feishu_custom_bot", FeishuCustomBotActionHandler> =
-  {
-    send_text_message(input, context) {
-      return sendFeishuCustomBotMessage(
-        {
-          msg_type: "text",
-          content: {
-            text: requiredInputString(input.text, "text"),
-          },
+const feishuCustomBotActionHandlers: ProviderActionHandlers<"feishu_custom_bot", FeishuCustomBotActionHandler> = {
+  send_text_message(input, context) {
+    return sendFeishuCustomBotMessage(
+      {
+        msg_type: "text",
+        content: {
+          text: requiredInputString(input.text, "text"),
         },
-        context,
-      );
-    },
-    send_post_message(input, context) {
-      return sendFeishuCustomBotMessage(
-        {
-          msg_type: "post",
-          content: {
-            post: requiredFeishuCustomBotObject(input.post, "post"),
-          },
+      },
+      context,
+    );
+  },
+  send_post_message(input, context) {
+    return sendFeishuCustomBotMessage(
+      {
+        msg_type: "post",
+        content: {
+          post: requiredFeishuCustomBotObject(input.post, "post"),
         },
-        context,
-      );
-    },
-    send_image_message(input, context) {
-      return sendFeishuCustomBotMessage(
-        {
-          msg_type: "image",
-          content: {
-            image_key: requiredInputString(input.imageKey, "imageKey"),
-          },
+      },
+      context,
+    );
+  },
+  send_image_message(input, context) {
+    return sendFeishuCustomBotMessage(
+      {
+        msg_type: "image",
+        content: {
+          image_key: requiredInputString(input.imageKey, "imageKey"),
         },
-        context,
-      );
-    },
-    send_share_chat_message(input, context) {
-      return sendFeishuCustomBotMessage(
-        {
-          msg_type: "share_chat",
-          content: {
-            share_chat_id: requiredInputString(input.shareChatId, "shareChatId"),
-          },
+      },
+      context,
+    );
+  },
+  send_share_chat_message(input, context) {
+    return sendFeishuCustomBotMessage(
+      {
+        msg_type: "share_chat",
+        content: {
+          share_chat_id: requiredInputString(input.shareChatId, "shareChatId"),
         },
-        context,
-      );
-    },
-    send_interactive_message(input, context) {
-      return sendFeishuCustomBotMessage(
-        {
-          msg_type: "interactive",
-          card: requiredFeishuCustomBotObject(input.card, "card"),
-        },
-        context,
-      );
-    },
-  };
+      },
+      context,
+    );
+  },
+  send_interactive_message(input, context) {
+    return sendFeishuCustomBotMessage(
+      {
+        msg_type: "interactive",
+        card: requiredFeishuCustomBotObject(input.card, "card"),
+      },
+      context,
+    );
+  },
+};
 
 export const executors: ProviderExecutors = defineProviderExecutors<FeishuCustomBotActionContext>({
   service,
@@ -242,7 +243,6 @@ export const credentialValidators: CredentialValidators = {
         accountId: buildFeishuCustomBotProviderAccountId(credential.webhookToken),
         displayName: buildFeishuCustomBotAccountLabel(credential.webhookToken),
       },
-      grantedScopes: [],
       metadata: compactObject({
         webhookHost: new URL(credential.webhookUrl).host,
         webhookPathSuffix: maskFeishuCustomBotToken(credential.webhookToken),
@@ -523,7 +523,7 @@ function requiredFeishuCustomBotObject(value: unknown, fieldName: string): Recor
 
 function createFeishuCustomBotRequestSignal(parent?: AbortSignal): FeishuCustomBotRequestSignal {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), feishuCustomBotRequestTimeoutMs);
+  const timeout = setTimeout(() => controller.abort(), defaultProviderRequestTimeoutMs);
   const abortFromParent = (): void => controller.abort(parent?.reason);
   if (parent?.aborted) {
     controller.abort(parent.reason);

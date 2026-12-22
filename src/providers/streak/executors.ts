@@ -1,12 +1,11 @@
 import type { CredentialValidators, ProviderExecutors, ProviderProxyExecutor } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
-import type { ApiKeyProviderContext } from "../provider-runtime.ts";
+import type { ProviderActionHandlers, ApiKeyProviderContext } from "../provider-executors.ts";
 
 import { Buffer } from "node:buffer";
 import { compactObject, optionalBoolean, optionalRecord, optionalString, requiredString } from "../../core/cast.ts";
+import { defineApiKeyProviderExecutors } from "../provider-executors.ts";
+import { defineProviderProxy } from "../provider-proxy.ts";
 import {
-  defineApiKeyProviderExecutors,
-  defineProviderProxy,
   providerInputError,
   ProviderRequestError,
   providerUserAgent,
@@ -19,7 +18,7 @@ const streakApiBaseUrl = "https://api.streak.com/api/v1";
 type StreakRequestPhase = "validate" | "execute";
 type StreakActionHandler = (input: Record<string, unknown>, context: ApiKeyProviderContext) => Promise<unknown>;
 
-export const streakActionHandlers: ProviderActionHandlers<"streak", StreakActionHandler> = {
+const streakActionHandlers: ProviderActionHandlers<"streak", StreakActionHandler> = {
   async get_current_user(_input, context) {
     const payload = await requestStreakJson("/users/me", context, "execute");
     return {
@@ -89,7 +88,6 @@ export const credentialValidators: CredentialValidators = {
         accountId: userKey ?? email ?? "streak:api-key",
         displayName: optionalString(user.displayName) ?? email ?? "Streak API Key",
       },
-      grantedScopes: [],
       metadata: compactObject({
         apiBaseUrl: streakApiBaseUrl,
         email,
@@ -102,7 +100,7 @@ export const credentialValidators: CredentialValidators = {
 
 async function requestStreakJson(
   path: string,
-  context: Pick<ApiKeyProviderContext, "apiKey" | "fetcher" | "signal">,
+  context: ApiKeyProviderContext,
   phase: StreakRequestPhase,
   query: Record<string, string | undefined> = {},
 ): Promise<unknown> {
@@ -116,8 +114,8 @@ async function requestStreakJson(
   const response = await context.fetcher(url, {
     method: "GET",
     headers: {
-      accept: "application/json",
-      authorization: buildStreakAuthorizationHeader(context.apiKey),
+      "accept": "application/json",
+      "authorization": buildStreakAuthorizationHeader(context.apiKey),
       "content-type": "application/json",
       "user-agent": providerUserAgent,
     },

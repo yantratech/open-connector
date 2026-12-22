@@ -1,14 +1,10 @@
 import type { CredentialValidators, ProviderExecutors, ProviderProxyExecutor } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
-import type { ApiKeyProviderContext } from "../provider-runtime.ts";
+import type { ProviderActionHandlers, ApiKeyProviderContext } from "../provider-executors.ts";
 
 import { compactObject, optionalBoolean, optionalRecord, optionalString, requiredString } from "../../core/cast.ts";
-import {
-  defineApiKeyProviderExecutors,
-  defineProviderProxy,
-  ProviderRequestError,
-  providerUserAgent,
-} from "../provider-runtime.ts";
+import { defineApiKeyProviderExecutors } from "../provider-executors.ts";
+import { defineProviderProxy } from "../provider-proxy.ts";
+import { ProviderRequestError, providerUserAgent } from "../provider-runtime.ts";
 
 const service = "updown_io";
 const updownIoApiBaseUrl = "https://updown.io";
@@ -16,7 +12,7 @@ const updownIoApiBaseUrl = "https://updown.io";
 type UpdownRequestPhase = "validate" | "execute";
 type UpdownIoActionHandler = (input: Record<string, unknown>, context: ApiKeyProviderContext) => Promise<unknown>;
 
-export const updownIoActionHandlers: ProviderActionHandlers<"updown_io", UpdownIoActionHandler> = {
+const updownIoActionHandlers: ProviderActionHandlers<"updown_io", UpdownIoActionHandler> = {
   async list_checks(_input, context) {
     return requestUpdownJson({ context, path: "/api/checks", phase: "execute" });
   },
@@ -85,7 +81,6 @@ export const credentialValidators: CredentialValidators = {
       profile: {
         displayName: "updown.io API Key",
       },
-      grantedScopes: [],
       metadata: {
         apiBaseUrl: updownIoApiBaseUrl,
         validationEndpoint: "/api/checks",
@@ -96,7 +91,7 @@ export const credentialValidators: CredentialValidators = {
 };
 
 async function requestUpdownJson(input: {
-  context: Pick<ApiKeyProviderContext, "apiKey" | "fetcher" | "signal">;
+  context: ApiKeyProviderContext;
   path: string;
   phase: UpdownRequestPhase;
   method?: "GET" | "POST" | "PUT" | "DELETE";
@@ -127,7 +122,7 @@ async function requestUpdownJson(input: {
 function updownHeaders(apiKey: string): Headers {
   return new Headers({
     "X-API-KEY": apiKey,
-    accept: "application/json",
+    "accept": "application/json",
     "user-agent": providerUserAgent,
   });
 }

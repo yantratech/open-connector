@@ -5,30 +5,25 @@ export interface OomolConsoleEndpoints {
   connector: string;
   insight: string;
   relationControl: string;
+  registry: string;
+  search: string;
 }
 
-export type OomolConsoleEndpointName = keyof OomolConsoleEndpoints;
+type OomolConsoleEndpointName = keyof OomolConsoleEndpoints;
 
 const defaultRequestTimeoutMs = 15_000;
 
 export const defaultEndpoints: OomolConsoleEndpoints = resolveOomolConsoleEndpoints("production");
 
-export function resolveOomolConsoleEndpoints(deployEnv: string): OomolConsoleEndpoints {
+function resolveOomolConsoleEndpoints(deployEnv: string): OomolConsoleEndpoints {
   const domain = deployEnv === "development" ? "oomol.dev" : "oomol.com";
   return {
     api: `https://api.${domain}`,
     connector: `https://connector.${domain}`,
     insight: `https://insight.${domain}`,
     relationControl: `https://relation-control.${domain}`,
-  };
-}
-
-export function normalizeOomolConsoleEndpoints(endpoints: OomolConsoleEndpoints): OomolConsoleEndpoints {
-  return {
-    api: normalizeEndpoint("api", endpoints.api),
-    connector: normalizeEndpoint("connector", endpoints.connector),
-    insight: normalizeEndpoint("insight", endpoints.insight),
-    relationControl: normalizeEndpoint("relationControl", endpoints.relationControl),
+    registry: `https://registry.${domain}`,
+    search: `https://search.${domain}`,
   };
 }
 
@@ -38,7 +33,7 @@ export async function requestOomolConsole(input: {
   path: string;
   apiKey: string;
   fetcher: typeof fetch;
-  method?: "GET" | "POST" | "PUT";
+  method?: "GET" | "POST" | "PUT" | "DELETE";
   query?: Record<string, string | number | string[] | undefined>;
   body?: unknown;
   teamId?: string;
@@ -54,7 +49,7 @@ export async function requestOomolConsoleWithResponse(input: {
   path: string;
   apiKey: string;
   fetcher: typeof fetch;
-  method?: "GET" | "POST" | "PUT";
+  method?: "GET" | "POST" | "PUT" | "DELETE";
   query?: Record<string, string | number | string[] | undefined>;
   body?: unknown;
   teamId?: string;
@@ -74,8 +69,8 @@ export async function requestOomolConsoleWithResponse(input: {
 
   const timeout = createProviderTimeout(undefined, input.timeoutMs ?? defaultRequestTimeoutMs);
   const headers = new Headers({
-    accept: "application/json",
-    authorization: `Bearer ${input.apiKey}`,
+    "accept": "application/json",
+    "authorization": `Bearer ${input.apiKey}`,
     "user-agent": providerUserAgent,
   });
   for (const [name, value] of new Headers(input.headers)) {
@@ -125,19 +120,6 @@ export async function requestOomolConsoleWithResponse(input: {
   } finally {
     timeout.cleanup();
   }
-}
-
-function normalizeEndpoint(name: string, value: string) {
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    throw new Error(`OOMOL Console ${name} endpoint must be a valid URL`);
-  }
-  if (!(["http:", "https:"] as string[]).includes(url.protocol) || url.username || url.password) {
-    throw new Error(`OOMOL Console ${name} endpoint must use HTTP without embedded credentials`);
-  }
-  return url.toString().replace(/\/+$/u, "");
 }
 
 async function readPayload(response: Response) {

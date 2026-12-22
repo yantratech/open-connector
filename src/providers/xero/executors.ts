@@ -1,6 +1,7 @@
-import type { CredentialValidators, ProviderExecutors } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
-import type { OAuthProviderContext, ProviderRuntimeHandler } from "../provider-runtime.ts";
+import type { CredentialValidators, ProviderExecutors, ProviderProxyExecutor } from "../../core/types.ts";
+import type { ProviderOAuthRuntime } from "../../oauth/oauth-token.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
+import type { OAuthProviderContext, ProviderRuntimeHandler } from "../provider-executors.ts";
 
 import {
   optionalScalarString,
@@ -12,12 +13,12 @@ import {
   optionalString,
   requiredString,
 } from "../../core/cast.ts";
+import { requestTokenRevocation } from "../../oauth/oauth-token.ts";
 import { arrayPayload, firstString, objectPayload, requestJson } from "../http-json-runtime.ts";
-import {
-  defineOAuthProviderExecutors,
-  combineProviderActionHandlers,
-  ProviderRequestError,
-} from "../provider-runtime.ts";
+import { defineOAuthProviderExecutors, combineProviderActionHandlers } from "../provider-executors.ts";
+import { defineProviderProxy } from "../provider-proxy.ts";
+import { basicAuthorizationHeader } from "../provider-runtime.ts";
+import { ProviderRequestError } from "../provider-runtime.ts";
 import { mapXeroContact, mapXeroInvoice } from "./runtime-accounting-input.ts";
 import { xeroAccountingReadHandlers } from "./runtime-accounting-reads.ts";
 import { validateXeroLines, readXeroAccountingRecord, assertXeroStatus } from "./runtime-accounting-validation.ts";
@@ -441,7 +442,7 @@ function defaultDueDate(date: string | undefined): string | undefined {
 
 function bearerHeaders(accessToken: string, tenantId?: string): Record<string, string> {
   return {
-    authorization: `Bearer ${accessToken}`,
+    "authorization": `Bearer ${accessToken}`,
     "xero-api-package": apiPackage,
     ...(tenantId ? { "xero-tenant-id": tenantId } : {}),
   };
@@ -736,3 +737,34 @@ function xeroDocumentWhere(input: Record<string, unknown>, status?: string): str
   }
   return clauses.length ? clauses.join(" AND ") : undefined;
 }
+
+export const proxy: ProviderProxyExecutor = defineProviderProxy({
+  service,
+  baseUrl: identityBaseUrl,
+  auth: { type: "oauth_bearer" },
+  skipDnsValidation: true,
+  defaultHeaders: { accept: "application/json" },
+});
+
+export const oauth: ProviderOAuthRuntime = {
+  async revokeAccessToken(input): Promise<void> {
+    const { accessToken, refreshToken, clientConfig } = input;
+
+    if (!refreshToken?.trim()) {
+      if (accessToken?.trim()) throw input.createError("Xero revocation requires a refresh token");
+      return;
+    }
+    await requestTokenRevocation({
+      revocationUrl: "https://identity.xero.com/connect/revocation",
+      request: {
+        body: new URLSearchParams({ token: refreshToken }),
+        headers: {
+          "content-type": "application/x-www-form-urlencoded",
+          "authorization": basicAuthorizationHeader(`${clientConfig.clientId}:${clientConfig.clientSecret}`),
+        },
+      },
+      fetcher: input.fetcher,
+      createError: input.createError,
+    });
+  },
+};

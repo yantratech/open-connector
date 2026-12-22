@@ -1,17 +1,14 @@
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
-import type { OAuthProviderContext } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
+import type { OAuthProviderContext } from "../provider-executors.ts";
 
 import { compactObject, optionalRecord, optionalString, requiredString } from "../../core/cast.ts";
 import { encodePathSegment } from "../../core/request.ts";
 import { ProviderRequestError } from "../provider-runtime.ts";
 
-const microsoftTodoGraphBaseUrl = "https://graph.microsoft.com/v1.0";
+export const microsoftTodoGraphBaseUrl = "https://graph.microsoft.com/v1.0";
 const graphHost = "graph.microsoft.com";
 
-export type MicrosoftTodoActionHandler = (
-  input: Record<string, unknown>,
-  context: OAuthProviderContext,
-) => Promise<unknown>;
+type MicrosoftTodoActionHandler = (input: Record<string, unknown>, context: OAuthProviderContext) => Promise<unknown>;
 
 interface MicrosoftTodoRequestInput {
   accessToken: string;
@@ -24,7 +21,7 @@ interface MicrosoftTodoRequestInput {
 }
 
 interface MicrosoftTodoGraphPage {
-  value?: unknown;
+  "value"?: unknown;
   "@odata.nextLink"?: unknown;
 }
 

@@ -1,26 +1,19 @@
 import type { CredentialValidators, ProviderExecutors, ProviderProxyExecutor } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
-import type { ApiKeyProviderContext, ProviderRuntimeHandler } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
+import type { ApiKeyProviderContext, ProviderRuntimeHandler } from "../provider-executors.ts";
 
 import { Buffer } from "node:buffer";
 import { compactObject, optionalBoolean, optionalInteger, optionalRecord, optionalString } from "../../core/cast.ts";
-import {
-  createProviderTimeout,
-  defineApiKeyProviderExecutors,
-  defineProviderProxy,
-  providerUserAgent,
-  ProviderRequestError,
-} from "../provider-runtime.ts";
+import { defineApiKeyProviderExecutors } from "../provider-executors.ts";
+import { defineProviderProxy } from "../provider-proxy.ts";
+import { createProviderTimeout, providerUserAgent, ProviderRequestError } from "../provider-runtime.ts";
 
 const service = "wakatime";
 const wakatimeApiBaseUrl = "https://wakatime.com/api/v1";
 
 type WakatimeRequestPhase = "validate" | "execute";
 
-export const wakatimeActionHandlers: ProviderActionHandlers<
-  "wakatime",
-  ProviderRuntimeHandler<ApiKeyProviderContext>
-> = {
+const wakatimeActionHandlers: ProviderActionHandlers<"wakatime", ProviderRuntimeHandler<ApiKeyProviderContext>> = {
   get_current_user(_input, context) {
     return getCurrentUser(context);
   },
@@ -70,7 +63,6 @@ export const credentialValidators: CredentialValidators = {
         accountId: userId,
         displayName: accountLabel,
       },
-      grantedScopes: [],
       metadata: compactObject({
         apiBaseUrl: wakatimeApiBaseUrl,
         validationEndpoint: "/users/current",
@@ -208,8 +200,8 @@ async function requestWakatimeJson(input: {
         method: "GET",
         signal: timeout.signal,
         headers: {
-          Authorization: `Basic ${Buffer.from(input.apiKey).toString("base64")}`,
-          Accept: "application/json",
+          "Authorization": `Basic ${Buffer.from(input.apiKey).toString("base64")}`,
+          "Accept": "application/json",
           "User-Agent": providerUserAgent,
         },
       });

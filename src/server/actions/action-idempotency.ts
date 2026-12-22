@@ -26,6 +26,7 @@ export type IdempotencyKeyResult = { ok: true; key: string | undefined } | { ok:
 export interface ActionRequestFingerprintInput {
   actionId: string;
   connectionName: string;
+  connectionId?: string;
   input: unknown;
   runtimeTokenId?: string;
 }
@@ -52,8 +53,9 @@ export function readIdempotencyKey(value: string | undefined): IdempotencyKeyRes
 /**
  * Hash an idempotency key before it crosses the runtime storage boundary.
  */
-export function hashIdempotencyKey(key: string): string {
-  return sha256(key);
+export function hashIdempotencyKey(key: string, scope?: string): string {
+  // Keys are namespaced per isolation scope so one scope can never observe or replay another's key.
+  return sha256(scope === undefined ? key : `${scope}\u0000${key}`);
 }
 
 /**
@@ -64,6 +66,7 @@ export function hashActionRequest(input: ActionRequestFingerprintInput): string 
     JSON.stringify({
       actionId: input.actionId,
       connectionName: input.connectionName,
+      connectionId: input.connectionId,
       input: canonicalize(input.input, 1),
       runtimeTokenId: input.runtimeTokenId,
     }),

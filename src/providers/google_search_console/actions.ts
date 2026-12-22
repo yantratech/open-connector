@@ -51,12 +51,17 @@ const filterDimensionSchema = s.stringEnum(["date", "hour", "query", "page", "co
   description: "A Search Analytics dimension to filter by.",
 });
 
-const searchTypeSchema = s.stringEnum(["web", "image", "video", "news", "discover", "googleNews"], {
+const searchTypeSchema = s.stringEnum(["web", "webMultimodal", "image", "video", "news", "discover", "googleNews"], {
   description: "The Google search type to query.",
 });
 
 const aggregationTypeSchema = s.stringEnum(["auto", "byNewsShowcasePanel", "byPage", "byProperty"], {
   description: "How Search Console aggregates query results.",
+});
+
+const scopeSchema = s.stringEnum(["overall", "generativeAi"], {
+  description:
+    "Performance scope. overall (default) includes generative AI features; generativeAi returns only generative AI features, supports type web, webMultimodal or discover, has no query dimension, and omits position.",
 });
 
 const dataStateSchema = s.stringEnum(["final", "all", "hourly_all"], {
@@ -115,12 +120,12 @@ const searchAnalyticsRowSchema = s.object(
       description: "Click-through rate for this row.",
     }),
     position: s.number({
-      description: "Average position for this row.",
+      description: "Average position for this row, omitted when not reported by Google.",
     }),
   },
   {
     description: "A Search Analytics result row.",
-    required: ["keys", "clicks", "impressions", "ctr", "position"],
+    required: ["keys", "clicks", "impressions", "ctr"],
   },
 );
 
@@ -206,6 +211,7 @@ const urlInspectionResultSchema = s.looseObject(
 export const googleSearchConsoleActions: ActionDefinition[] = [
   defineProviderAction(service, {
     name: "list_sites",
+    operationType: "read",
     description: "List Search Console properties visible to the connected Google account.",
     requiredScopes: [...readScope],
     inputSchema: s.object(
@@ -228,6 +234,7 @@ export const googleSearchConsoleActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "get_site",
+    operationType: "read",
     description: "Fetch one Search Console property and the current account permission level.",
     requiredScopes: [...readScope],
     inputSchema: s.object(
@@ -251,6 +258,7 @@ export const googleSearchConsoleActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "add_site",
+    operationType: "write",
     description: "Add a property to the connected account's Search Console site set.",
     requiredScopes: [...writeScope],
     inputSchema: s.object(
@@ -266,6 +274,7 @@ export const googleSearchConsoleActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "delete_site",
+    operationType: "destructive",
     description: "Remove a property from the connected account's Search Console site set.",
     requiredScopes: [...writeScope],
     inputSchema: s.object(
@@ -281,6 +290,7 @@ export const googleSearchConsoleActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "query_search_analytics",
+    operationType: "read",
     description:
       "Query Search Console performance data for a property across dates, dimensions, filters, and search types.",
     requiredScopes: [...readScope],
@@ -307,6 +317,7 @@ export const googleSearchConsoleActions: ActionDefinition[] = [
           minimum: 0,
         }),
         dataState: dataStateSchema,
+        scope: scopeSchema,
       },
       {
         description: "Input parameters for Search Analytics query.",
@@ -331,6 +342,7 @@ export const googleSearchConsoleActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "list_sitemaps",
+    operationType: "read",
     description: "List sitemaps submitted for a Search Console property.",
     requiredScopes: [...readScope],
     inputSchema: s.object(
@@ -360,6 +372,7 @@ export const googleSearchConsoleActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "get_sitemap",
+    operationType: "read",
     description: "Fetch one Search Console sitemap by property URL and sitemap URL.",
     requiredScopes: [...readScope],
     inputSchema: s.object(
@@ -384,6 +397,7 @@ export const googleSearchConsoleActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "submit_sitemap",
+    operationType: "write",
     description: "Submit a sitemap URL for a Search Console property.",
     requiredScopes: [...writeScope],
     inputSchema: s.object(
@@ -400,6 +414,7 @@ export const googleSearchConsoleActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "delete_sitemap",
+    operationType: "destructive",
     description: "Delete a sitemap from a Search Console property.",
     requiredScopes: [...writeScope],
     inputSchema: s.object(
@@ -416,6 +431,7 @@ export const googleSearchConsoleActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "inspect_url",
+    operationType: "read",
     description:
       "Inspect the indexed status of a URL under a Search Console property using Google's URL Inspection API.",
     requiredScopes: [...readScope],

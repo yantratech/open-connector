@@ -4,14 +4,16 @@ import type {
   ProviderExecutors,
   ProviderProxyExecutor,
 } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
+import type { ProviderOAuthRuntime } from "../../oauth/oauth-token.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
 
 import { Buffer } from "node:buffer";
 import { integer, objectArray } from "../../core/cast.ts";
+import { revokeAccessToken } from "../gmail/shared/revocation.ts";
 import {
   googleJsonRequest as googleJsonRequestShared,
   googleRequest as googleRequestShared,
-} from "../google-runtime.ts";
+} from "../googledrive/runtime-request.ts";
 import {
   asObject,
   asOptionalObject,
@@ -19,12 +21,10 @@ import {
   compactObject,
   optionalBoolean,
 } from "../googledrive/runtime-shared.ts";
-import {
-  defineProviderExecutors,
-  defineProviderProxy,
-  ProviderRequestError,
-  requireOAuthCredential,
-} from "../provider-runtime.ts";
+import { requireOAuthCredential } from "../provider-credentials.ts";
+import { defineProviderExecutors } from "../provider-executors.ts";
+import { defineProviderProxy } from "../provider-proxy.ts";
+import { ProviderRequestError } from "../provider-runtime.ts";
 
 const docsApiBaseUrl = "https://docs.googleapis.com/v1";
 const driveApiBaseUrl = "https://www.googleapis.com/drive/v3";
@@ -82,7 +82,7 @@ type BatchUpdateResponse = {
   writeControl?: Record<string, unknown>;
 };
 
-export const googledocsActionHandlers: ProviderActionHandlers<"googledocs", ActionHandler> = {
+const googledocsActionHandlers: ProviderActionHandlers<"googledocs", ActionHandler> = {
   copy_document(input, { accessToken, fetcher }) {
     return copyDocument(input, accessToken, fetcher);
   },
@@ -1122,3 +1122,5 @@ const driveFileFields = [
   "starred",
   "trashed",
 ].join(",");
+
+export const oauth: ProviderOAuthRuntime = { revokeAccessToken };

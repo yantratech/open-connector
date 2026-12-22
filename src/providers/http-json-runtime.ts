@@ -3,11 +3,11 @@ import type { ProviderFetch } from "./provider-runtime.ts";
 
 import { optionalRecord, optionalString } from "../core/cast.ts";
 import { queryParams } from "../core/request.ts";
-import { providerUserAgent, ProviderRequestError } from "./provider-runtime.ts";
+import { isAbortLikeError, isAbortSignalError, providerUserAgent, ProviderRequestError } from "./provider-runtime.ts";
 
 export type ProviderRequestPhase = "validate" | "execute";
 
-export interface JsonRequestOptions {
+interface JsonRequestOptions {
   providerName: string;
   baseUrl: string;
   path: string;
@@ -18,6 +18,7 @@ export interface JsonRequestOptions {
   query?: Record<string, QueryValue>;
   body?: unknown;
   phase?: ProviderRequestPhase;
+  readError?: (response: Response, phase: ProviderRequestPhase, signal?: AbortSignal) => Promise<ProviderRequestError>;
 }
 
 export async function requestJson(input: JsonRequestOptions): Promise<unknown> {
@@ -30,10 +31,16 @@ export async function requestJson(input: JsonRequestOptions): Promise<unknown> {
       body: input.body === undefined ? undefined : JSON.stringify(input.body),
       signal: input.signal,
     });
+    if (!response.ok && input.readError) {
+      throw await input.readError(response, input.phase ?? "execute", input.signal);
+    }
     payload = await readJsonResponse(response, input.providerName);
   } catch (error) {
     if (error instanceof ProviderRequestError) {
       throw error;
+    }
+    if (isAbortLikeError(error) || isAbortSignalError(input.signal, error)) {
+      throw new ProviderRequestError(504, `${input.providerName} request timed out`);
     }
     throw new ProviderRequestError(
       502,
@@ -94,7 +101,7 @@ function buildJsonRequestUrl(baseUrl: string, path: string, query: Record<string
 
 function buildJsonRequestHeaders(headers: Record<string, string> = {}, body: unknown): Record<string, string> {
   const output: Record<string, string> = {
-    accept: "application/json",
+    "accept": "application/json",
     "user-agent": providerUserAgent,
     ...headers,
   };
@@ -121,7 +128,7 @@ async function readJsonResponse(response: Response, providerName: string): Promi
   }
 }
 
-function createJsonRequestError(
+export function createJsonRequestError(
   providerName: string,
   status: number,
   payload: unknown,

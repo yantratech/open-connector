@@ -1,13 +1,13 @@
 import type { CredentialValidationResult } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
-import type { ApiKeyProviderContext } from "../provider-runtime.ts";
+import type { ProviderActionHandlers, ApiKeyProviderContext } from "../provider-executors.ts";
+import type { ProviderRequestContext } from "../provider-runtime.ts";
 
 import { compactObject, optionalBoolean, optionalInteger, optionalRecord, optionalString } from "../../core/cast.ts";
 import { assertPublicHttpUrl } from "../../core/request.ts";
 import { providerUserAgent, ProviderRequestError, runProviderRequest } from "../provider-runtime.ts";
 import { deviceSortColumns, sensorSortColumns } from "./constants.ts";
 
-export const prtgClassicTablePath = "/table.json";
+const prtgClassicTablePath = "/table.json";
 
 const prtgClassicApiPathPrefix = "/api";
 
@@ -23,7 +23,7 @@ interface PrtgClassicRequestOptions {
   apiBaseUrl: string;
   content: "sensors" | "devices";
   columns: readonly string[];
-  context: Pick<PrtgClassicActionContext, "fetcher" | "signal">;
+  context: ProviderRequestContext;
   mode: PrtgClassicRequestMode;
   query?: Record<string, QueryValue>;
 }
@@ -87,7 +87,6 @@ export async function validatePrtgClassicCredential(input: {
       accountId: `prtg_classic:${urls.instanceUrl}`,
       displayName: `PRTG ${new URL(urls.instanceUrl).hostname}`,
     },
-    grantedScopes: [],
     metadata: compactObject({
       instanceUrl: urls.instanceUrl,
       apiBaseUrl: urls.apiBaseUrl,
@@ -185,7 +184,7 @@ async function requestPrtgClassicTableJson(options: PrtgClassicRequestOptions): 
     const response = await options.context.fetcher(url, {
       method: "GET",
       headers: {
-        accept: "application/json",
+        "accept": "application/json",
         "user-agent": providerUserAgent,
       },
       signal,

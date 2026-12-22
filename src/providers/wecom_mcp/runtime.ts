@@ -1,6 +1,7 @@
 import type { CredentialValidationResult, ExecutionResult } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
-import type { ProviderFetch, ProviderRuntimeHandler } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
+import type { ProviderRuntimeHandler } from "../provider-executors.ts";
+import type { ProviderFetch } from "../provider-runtime.ts";
 import type { Client } from "@modelcontextprotocol/client";
 
 import { UnauthorizedError } from "@modelcontextprotocol/client";
@@ -10,10 +11,14 @@ import { createHash } from "node:crypto";
 import { optionalRecord, requiredString } from "../../core/cast.ts";
 import { assertPublicHttpUrl } from "../../core/request.ts";
 import { withMcpClient } from "../mcp-client.ts";
-import { providerUserAgent, ProviderRequestError, toProviderExecutionError } from "../provider-runtime.ts";
+import {
+  providerUserAgent,
+  ProviderRequestError,
+  toProviderExecutionError,
+  defaultProviderRequestTimeoutMs,
+} from "../provider-runtime.ts";
 
 const wecomMcpHost = "qyapi.weixin.qq.com";
-const wecomRequestTimeoutMs = 30_000;
 const wecomToolIntervalMs = 1_000;
 const maximumTrackedRateLimitKeys = 1_024;
 
@@ -21,7 +26,7 @@ interface WeComCredential {
   endpoint: URL;
 }
 
-export interface WeComContext extends WeComCredential {
+interface WeComContext extends WeComCredential {
   fetcher: ProviderFetch;
   signal?: AbortSignal;
 }
@@ -31,7 +36,7 @@ interface WeComMcpRateLimiterOptions {
   sleep?: (milliseconds: number) => Promise<void>;
 }
 
-export interface WeComMcpRateLimiter {
+interface WeComMcpRateLimiter {
   run<T>(key: string, task: () => Promise<T>): Promise<T>;
 }
 
@@ -99,11 +104,11 @@ export const wecomActionHandlers: ProviderActionHandlers<"wecom_mcp", ProviderRu
   },
 };
 
-export function createWeComMcpRateLimiter(options: WeComMcpRateLimiterOptions = {}): WeComMcpRateLimiter {
+function createWeComMcpRateLimiter(options: WeComMcpRateLimiterOptions = {}): WeComMcpRateLimiter {
   return new InMemoryWeComMcpRateLimiter(options);
 }
 
-export function createWeComRateLimitedFetch(
+function createWeComRateLimitedFetch(
   fetcher: ProviderFetch,
   rateLimitKey: string,
   rateLimiter: WeComMcpRateLimiter = wecomMcpRateLimiter,
@@ -125,7 +130,7 @@ export function createWeComContext(
   };
 }
 
-export function normalizeWeComMcpEndpoint(value: unknown): URL {
+function normalizeWeComMcpEndpoint(value: unknown): URL {
   if (typeof value !== "string" || value.trim() === "") {
     throw new ProviderRequestError(400, "WeCom MCP Server URL is required");
   }
@@ -173,7 +178,6 @@ export async function validateWeComCredential(
       accountId: `wecom_mcp:mcp:${credentialHash}`,
       displayName: `WeCom MCP · ${credentialHash.slice(-6)}`,
     },
-    grantedScopes: [],
     metadata: {
       mcpHost: context.endpoint.hostname,
       discoveredToolCount: tools.length,
@@ -181,7 +185,7 @@ export async function validateWeComCredential(
   };
 }
 
-export async function listWeComTools(context: WeComContext): Promise<{
+async function listWeComTools(context: WeComContext): Promise<{
   tools: Array<{
     name: string;
     description?: string;
@@ -194,10 +198,7 @@ export async function listWeComTools(context: WeComContext): Promise<{
   };
 }
 
-export async function callWeComTool(
-  context: WeComContext,
-  input: Record<string, unknown>,
-): Promise<{ result: unknown }> {
+async function callWeComTool(context: WeComContext, input: Record<string, unknown>): Promise<{ result: unknown }> {
   const toolName = requiredString(input.toolName, "toolName", (message) => new ProviderRequestError(400, message));
   const argumentsValue = readToolArguments(input.arguments);
   const result = await runWeComMcp("execute", () =>
@@ -208,7 +209,7 @@ export async function callWeComTool(
           arguments: argumentsValue,
         },
         {
-          timeout: wecomRequestTimeoutMs,
+          timeout: defaultProviderRequestTimeoutMs,
           signal: context.signal,
         },
       );
@@ -230,7 +231,7 @@ async function discoverWeComTools(context: WeComContext): Promise<
     const result = await client.listTools(
       {},
       {
-        timeout: wecomRequestTimeoutMs,
+        timeout: defaultProviderRequestTimeoutMs,
         signal: context.signal,
       },
     );
@@ -264,7 +265,7 @@ async function withWeComMcpClient<T>(context: WeComContext, run: (client: Client
       transport: "streamable_http",
       fetcher: createWeComRateLimitedFetch(context.fetcher, hashWeComRateLimitKey(context)),
       headers,
-      redirect: "error",
+      redirect: "manual",
       signal: context.signal,
       mapError: mapWeComMcpError,
     },

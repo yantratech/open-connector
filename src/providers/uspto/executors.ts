@@ -1,12 +1,10 @@
-import type { CredentialValidators, ProviderProxyExecutor } from "../../core/types.ts";
-import type { ApiKeyProviderContext, ProviderActionHandlers, ProviderRuntimeHandler } from "../provider-runtime.ts";
+import type { ProviderExecutors, CredentialValidators, ProviderProxyExecutor } from "../../core/types.ts";
+import type { ApiKeyProviderContext, ProviderActionHandlers, ProviderRuntimeHandler } from "../provider-executors.ts";
 
-import {
-  defineApiKeyProviderExecutors,
-  defineProviderProxy,
-  ProviderRequestError,
-  providerUserAgent,
-} from "../provider-runtime.ts";
+import { optionalRecord, optionalString } from "../../core/cast.ts";
+import { defineApiKeyProviderExecutors } from "../provider-executors.ts";
+import { defineProviderProxy } from "../provider-proxy.ts";
+import { ProviderRequestError, providerUserAgent } from "../provider-runtime.ts";
 
 async function get(
   path: string,
@@ -17,7 +15,7 @@ async function get(
 ): Promise<string | null> {
   const response = await fetcher(new URL(path, "https://tsdrapi.uspto.gov"), {
     headers: { accept, "USPTO-API-KEY": apiKey, "user-agent": providerUserAgent },
-    redirect: "error",
+    redirect: "manual",
     signal,
   });
   const text = await response.text();
@@ -25,7 +23,7 @@ async function get(
     throw new ProviderRequestError(response.status, text || `USPTO request failed with status ${response.status}`);
   return response.status === 204 ? null : text;
 }
-const handlers: ProviderActionHandlers<"uspto", ProviderRuntimeHandler<ApiKeyProviderContext>> = {
+export const usptoActionHandlers: ProviderActionHandlers<"uspto", ProviderRuntimeHandler<ApiKeyProviderContext>> = {
   async get_trademark_case_status(input, context) {
     const xml = await get(
       `/ts/cd/casestatus/sn${input.serialNumber}/info.xml`,
@@ -61,22 +59,22 @@ const handlers: ProviderActionHandlers<"uspto", ProviderRuntimeHandler<ApiKeyPro
     if (text === null) return null;
     const payload = JSON.parse(text) as { caseUpdateInfo?: Record<string, unknown>[] };
     const update = payload.caseUpdateInfo?.[0];
+    const caseData = optionalRecord(update?.caseData);
     return {
-      serialNumber: update?.serialNumber ?? String(input.serialNumber),
-      lastModifiedDate: null,
-      statusLastModifiedDate: null,
-      prosecutionLastModifiedDate: null,
-      documentsLastModifiedDate: null,
+      serialNumber: optionalString(update?.serialNumber) ?? String(input.serialNumber),
+      lastModifiedDate: optionalString(caseData?.lastModifiedDate) ?? null,
+      statusLastModifiedDate: optionalString(optionalRecord(caseData?.caseStatusData)?.lastModifiedDate) ?? null,
+      prosecutionLastModifiedDate:
+        optionalString(optionalRecord(caseData?.caseProsecutionData)?.lastModifiedDate) ?? null,
+      documentsLastModifiedDate: optionalString(optionalRecord(caseData?.caseDocsData)?.lastModifiedDate) ?? null,
       raw: update ?? {},
     };
   },
 };
 
-export const executors: import("../../core/types.ts").ProviderExecutors = defineApiKeyProviderExecutors(
-  "uspto",
-  handlers,
-  { skipDnsValidation: true },
-);
+export const executors: ProviderExecutors = defineApiKeyProviderExecutors("uspto", usptoActionHandlers, {
+  skipDnsValidation: true,
+});
 export const proxy: ProviderProxyExecutor = defineProviderProxy({
   service: "uspto",
   baseUrl: "https://tsdrapi.uspto.gov",
@@ -92,7 +90,6 @@ export const credentialValidators: CredentialValidators = {
     await get(validationEndpoint, "application/xml", input.apiKey, fetcher, signal);
     return {
       profile: { accountId: "api_key", displayName: "USPTO API Key" },
-      grantedScopes: [],
       metadata: { apiBaseUrl: "https://tsdrapi.uspto.gov", validationEndpoint },
     };
   },

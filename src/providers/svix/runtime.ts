@@ -1,9 +1,9 @@
 import type { CredentialValidationResult } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
-import type { ProviderRuntimeHandler } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
+import type { ProviderRuntimeHandler } from "../provider-executors.ts";
 
 import { compactObject, optionalBoolean, optionalRecord, optionalString } from "../../core/cast.ts";
-import { assertPublicHttpUrl } from "../../core/request.ts";
+import { assertPublicHttpUrl, isPrivateNetworkAccessAllowed } from "../../core/request.ts";
 import {
   createProviderTimeout,
   isAbortLikeError,
@@ -11,7 +11,7 @@ import {
   providerUserAgent,
 } from "../provider-runtime.ts";
 
-export const svixApiBaseUrl = "https://api.svix.com";
+const svixApiBaseUrl = "https://api.svix.com";
 const svixApiPrefix = "/api/v1";
 const svixValidationPath = `${svixApiPrefix}/app`;
 const svixDefaultRequestTimeoutMs = 15_000;
@@ -26,7 +26,7 @@ const svixRegionalApiBaseUrlById: Record<string, string> = {
 type SvixJsonObject = Record<string, unknown>;
 type SvixQueryValue = string | number | boolean | null | undefined | Array<string | number | boolean>;
 
-export interface SvixActionContext {
+interface SvixActionContext {
   apiKey: string;
   baseUrl: string;
   fetcher: typeof fetch;
@@ -320,7 +320,6 @@ export async function validateSvixCredential(
       accountId: "svix",
       displayName: "Svix API Key",
     },
-    grantedScopes: [],
     metadata: {
       serverUrl: optionalString(input.serverUrl),
       validationEndpoint: svixValidationPath,
@@ -380,8 +379,8 @@ async function svixFetch(input: SvixRequestOptions): Promise<Response> {
 
 function svixHeaders(apiKey: string, hasBody: boolean): Record<string, string> {
   return {
-    accept: "application/json",
-    authorization: `Bearer ${apiKey}`,
+    "accept": "application/json",
+    "authorization": `Bearer ${apiKey}`,
     ...(hasBody ? { "content-type": "application/json" } : {}),
     "user-agent": providerUserAgent,
   };
@@ -486,10 +485,8 @@ function normalizeSvixBaseUrl(value: string): string {
   const url = assertPublicHttpUrl(value, {
     fieldName: "serverUrl",
     createError: (message) => new ProviderRequestError(400, message),
+    allowPrivateNetwork: isPrivateNetworkAccessAllowed(),
   });
-  if (url.protocol !== "https:") {
-    throw new ProviderRequestError(400, "svix serverUrl must use https");
-  }
   let normalizedPath = url.pathname;
   while (normalizedPath.length > 1 && normalizedPath.endsWith("/")) normalizedPath = normalizedPath.slice(0, -1);
   if (normalizedPath === svixApiPrefix) normalizedPath = "";

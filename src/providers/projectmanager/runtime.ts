@@ -1,9 +1,10 @@
 import type { CredentialValidationResult, ProviderExecutors } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
-import type { ApiKeyProviderContext } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
+import type { ApiKeyProviderContext } from "../provider-executors.ts";
 
 import { optionalString } from "../../core/cast.ts";
-import { defineApiKeyProviderExecutors, ProviderRequestError, providerUserAgent } from "../provider-runtime.ts";
+import { defineApiKeyProviderExecutors } from "../provider-executors.ts";
+import { ProviderRequestError, providerUserAgent } from "../provider-runtime.ts";
 
 export const projectmanagerApiBaseUrl = "https://api.projectmanager.com";
 const integrationName = "Oomol Connector";
@@ -18,7 +19,7 @@ type ProjectmanagerActionHandler = (
   context: ProjectmanagerActionContext,
 ) => Promise<unknown>;
 
-export const projectmanagerActionHandlers: ProviderActionHandlers<"projectmanager", ProjectmanagerActionHandler> = {
+const projectmanagerActionHandlers: ProviderActionHandlers<"projectmanager", ProjectmanagerActionHandler> = {
   list_projects(input, context) {
     return requestProjectmanagerList({
       path: "/api/data/projects",
@@ -59,9 +60,7 @@ export async function validateProjectmanagerCredential(input: {
     profile: {
       accountId: "projectmanager-api-key",
       displayName: "ProjectManager API Key",
-      grantedScopes: [],
     },
-    grantedScopes: [],
     metadata: {
       apiBaseUrl: projectmanagerApiBaseUrl,
       validationEndpoint: "/api/data/projects",
@@ -134,8 +133,8 @@ async function requestProjectmanager(input: {
   const response = await input.fetcher(url.toString(), {
     method: "GET",
     headers: {
-      accept: "application/json",
-      authorization: `Bearer ${input.apiKey}`,
+      "accept": "application/json",
+      "authorization": `Bearer ${input.apiKey}`,
       "user-agent": providerUserAgent,
       "x-integration-name": integrationName,
     },

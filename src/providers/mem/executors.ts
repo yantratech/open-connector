@@ -1,12 +1,12 @@
 import type { CredentialValidators, ProviderExecutors, ProviderProxyExecutor } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
 
 import { createHash } from "node:crypto";
 import { optionalRecord, optionalString } from "../../core/cast.ts";
+import { defineApiKeyProviderExecutors } from "../provider-executors.ts";
+import { defineProviderProxy } from "../provider-proxy.ts";
 import {
   createProviderTimeout,
-  defineApiKeyProviderExecutors,
-  defineProviderProxy,
   providerUserAgent,
   ProviderRequestError,
   readProviderTextBody,
@@ -25,7 +25,7 @@ interface MemActionContext {
 
 type MemActionHandler = (input: Record<string, unknown>, context: MemActionContext) => Promise<unknown>;
 
-export const memActionHandlers: ProviderActionHandlers<"mem", MemActionHandler> = {
+const memActionHandlers: ProviderActionHandlers<"mem", MemActionHandler> = {
   create_note(input, context) {
     validateContentBytes(input.content);
     validateCollectionTitles(input.collection_titles);
@@ -96,7 +96,6 @@ export const credentialValidators: CredentialValidators = {
         accountId: `mem:${createHash("sha256").update(input.apiKey).digest("hex").slice(0, 16)}`,
         displayName: "Mem API Key",
       },
-      grantedScopes: [],
       metadata: {
         apiBaseUrl: memApiBaseUrl,
         validationEndpoint: "/notes?limit=1",
@@ -115,8 +114,8 @@ async function requestMemJson(
 ): Promise<unknown> {
   const timeout = createProviderTimeout(context.signal);
   const headers = new Headers({
-    accept: "application/json",
-    authorization: `Bearer ${context.apiKey}`,
+    "accept": "application/json",
+    "authorization": `Bearer ${context.apiKey}`,
     "user-agent": providerUserAgent,
   });
   if (body !== undefined) {

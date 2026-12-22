@@ -48,8 +48,8 @@ export async function requestDrataJson(options: DrataRequestOptions): Promise<un
     }
     const multipart = options.body instanceof FormData;
     const headers = new Headers({
-      accept: options.responseType === "text" ? "text/html" : "application/json",
-      authorization: `Bearer ${options.apiKey}`,
+      "accept": options.responseType === "text" ? "text/html" : "application/json",
+      "authorization": `Bearer ${options.apiKey}`,
       "user-agent": providerUserAgent,
     });
     if (options.body !== undefined && !multipart) headers.set("content-type", "application/json");

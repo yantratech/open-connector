@@ -1,6 +1,6 @@
 import type { CredentialValidationResult } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
-import type { ApiKeyProviderContext } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
+import type { ApiKeyProviderContext } from "../provider-executors.ts";
 
 import { optionalInteger, optionalRecord, optionalString } from "../../core/cast.ts";
 import {
@@ -16,14 +16,14 @@ export interface AdyntelContext extends ApiKeyProviderContext {
 }
 
 export const adyntelApiBaseUrl = "https://api.adyntel.com";
-export const adyntelMcpSseUrl = "https://mcp.adyntel.com/sse";
+const adyntelMcpSseUrl = "https://mcp.adyntel.com/sse";
 
 const adyntelDefaultRequestTimeoutMs = 65_000;
 const adyntelCredentialValidationTimeoutMs = 10_000;
 
 type AdyntelActionHandler = (input: Record<string, unknown>, context: AdyntelContext) => Promise<unknown>;
 
-export interface AdyntelCredentialValidationInput {
+interface AdyntelCredentialValidationInput {
   apiKey: string;
   values: Record<string, string>;
 }
@@ -128,7 +128,6 @@ export async function validateAdyntelCredential(
       accountId: `adyntel:${email}`,
       displayName: `Adyntel ${email}`,
     },
-    grantedScopes: [],
     metadata: {
       apiBaseUrl: adyntelApiBaseUrl,
       email,
@@ -153,7 +152,7 @@ async function validateAdyntelRemoteCredential(input: AdyntelRemoteCredentialVal
     const response = await input.fetcher(adyntelMcpSseUrl, {
       method: "GET",
       headers: {
-        accept: "text/event-stream",
+        "accept": "text/event-stream",
         "user-agent": providerUserAgent,
         "x-adyntel-api-key": input.apiKey,
         "x-adyntel-email": input.email,
@@ -207,7 +206,7 @@ async function requestAdyntelJson(options: AdyntelRequestOptions): Promise<unkno
       const response = await options.context.fetcher(new URL(options.path, adyntelApiBaseUrl), {
         method: "POST",
         headers: {
-          accept: "application/json",
+          "accept": "application/json",
           "content-type": "application/json",
           "user-agent": providerUserAgent,
         },

@@ -14,6 +14,7 @@ const timesheetLine = s.object(
 export const xeroPayrollActions: ActionDefinition[] = [
   {
     name: "list_payroll_employees",
+    operationType: "read" as const,
     description:
       "List payroll employees. Payroll NZ only; the selected tenant's organisation version is verified before execution.",
     requiredScopes: ["payroll.employees.read", "accounting.settings.read"],
@@ -27,6 +28,7 @@ export const xeroPayrollActions: ActionDefinition[] = [
   },
   {
     name: "list_payroll_employee_leave",
+    operationType: "read" as const,
     description:
       "List payroll employee leave. Payroll NZ only; the selected tenant's organisation version is verified before execution.",
     requiredScopes: ["payroll.employees.read", "accounting.settings.read"],
@@ -40,6 +42,7 @@ export const xeroPayrollActions: ActionDefinition[] = [
   },
   {
     name: "list_payroll_employee_leave_balances",
+    operationType: "read" as const,
     description:
       "List payroll employee leave balances. Payroll NZ only; the selected tenant's organisation version is verified before execution.",
     requiredScopes: ["payroll.employees.read", "accounting.settings.read"],
@@ -53,6 +56,7 @@ export const xeroPayrollActions: ActionDefinition[] = [
   },
   {
     name: "list_payroll_employee_leave_types",
+    operationType: "read" as const,
     description:
       "List payroll employee leave types. Payroll NZ only; the selected tenant's organisation version is verified before execution.",
     requiredScopes: ["payroll.employees.read", "accounting.settings.read"],
@@ -66,6 +70,7 @@ export const xeroPayrollActions: ActionDefinition[] = [
   },
   {
     name: "list_payroll_leave_periods",
+    operationType: "read" as const,
     description:
       "List payroll leave periods. Payroll NZ only; the selected tenant's organisation version is verified before execution.",
     requiredScopes: ["payroll.employees.read", "accounting.settings.read"],
@@ -84,6 +89,7 @@ export const xeroPayrollActions: ActionDefinition[] = [
   },
   {
     name: "list_payroll_leave_types",
+    operationType: "read" as const,
     description:
       "List payroll leave types. Payroll NZ only; the selected tenant's organisation version is verified before execution.",
     requiredScopes: ["payroll.settings.read", "accounting.settings.read"],
@@ -97,6 +103,7 @@ export const xeroPayrollActions: ActionDefinition[] = [
   },
   {
     name: "list_timesheets",
+    operationType: "read" as const,
     description:
       "List timesheets. Payroll NZ only; the selected tenant's organisation version is verified before execution.",
     requiredScopes: ["payroll.timesheets.read", "accounting.settings.read"],
@@ -118,6 +125,7 @@ export const xeroPayrollActions: ActionDefinition[] = [
   },
   {
     name: "get_timesheet",
+    operationType: "read" as const,
     description:
       "Get timesheet. Payroll NZ only; the selected tenant's organisation version is verified before execution.",
     requiredScopes: ["payroll.timesheets.read", "accounting.settings.read"],
@@ -131,6 +139,7 @@ export const xeroPayrollActions: ActionDefinition[] = [
   },
   {
     name: "create_timesheet",
+    operationType: "write" as const,
     description:
       "Create timesheet. Payroll NZ only; the selected tenant's organisation version is verified before execution.",
     requiredScopes: ["payroll.timesheets", "accounting.settings.read"],
@@ -152,6 +161,7 @@ export const xeroPayrollActions: ActionDefinition[] = [
   },
   {
     name: "add_timesheet_line",
+    operationType: "write" as const,
     description:
       "Add timesheet line. Payroll NZ only; the selected tenant's organisation version is verified before execution.",
     requiredScopes: ["payroll.timesheets", "accounting.settings.read"],
@@ -173,6 +183,7 @@ export const xeroPayrollActions: ActionDefinition[] = [
   },
   {
     name: "update_timesheet_line",
+    operationType: "write" as const,
     description:
       "Update timesheet line. Payroll NZ only; the selected tenant's organisation version is verified before execution.",
     requiredScopes: ["payroll.timesheets", "accounting.settings.read"],
@@ -195,6 +206,7 @@ export const xeroPayrollActions: ActionDefinition[] = [
   },
   {
     name: "approve_timesheet",
+    operationType: "write" as const,
     description:
       "Approve timesheet. Payroll NZ only; the selected tenant's organisation version is verified before execution.",
     requiredScopes: ["payroll.timesheets", "accounting.settings.read"],
@@ -212,6 +224,7 @@ export const xeroPayrollActions: ActionDefinition[] = [
   },
   {
     name: "revert_timesheet",
+    operationType: "destructive" as const,
     description:
       "Revert timesheet. Payroll NZ only; the selected tenant's organisation version is verified before execution.",
     requiredScopes: ["payroll.timesheets", "accounting.settings.read"],
@@ -229,6 +242,7 @@ export const xeroPayrollActions: ActionDefinition[] = [
   },
   {
     name: "delete_timesheet",
+    operationType: "destructive" as const,
     description:
       "Delete timesheet. Payroll NZ only; the selected tenant's organisation version is verified before execution. Permanently removes the timesheet.",
     requiredScopes: ["payroll.timesheets", "accounting.settings.read"],

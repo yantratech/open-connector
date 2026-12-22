@@ -15,7 +15,7 @@ import { drataReportsActions } from "./actions-reports.ts";
 import { drataRiskActions } from "./actions-risks.ts";
 import { drataVendorsActions } from "./actions-vendors.ts";
 
-const service = "drata" as const;
+const service = "drata";
 
 const nonEmptyString = (description: string) => s.string(description, { minLength: 1 });
 
@@ -78,6 +78,7 @@ const companySchema = s.looseRequiredObject(
 
 const getCompanyAction = defineProviderAction(service, {
   name: "get_company",
+  operationType: "read",
   description: "Get company metadata for the connected Drata account.",
   requiredScopes: [],
   inputSchema: s.object("The input payload for getting Drata company metadata.", {}),
@@ -89,6 +90,7 @@ const getCompanyAction = defineProviderAction(service, {
 
 const listWorkspacesAction = defineProviderAction(service, {
   name: "list_workspaces",
+  operationType: "read",
   description: "List Drata workspaces visible to the current API key.",
   requiredScopes: [],
   inputSchema: s.object("The input payload for listing Drata workspaces.", listInputProperties, {
@@ -101,6 +103,7 @@ const listWorkspacesAction = defineProviderAction(service, {
 
 const listPersonnelAction = defineProviderAction(service, {
   name: "list_personnel",
+  operationType: "read",
   description: "List Drata personnel visible to the current API key.",
   requiredScopes: [],
   inputSchema: s.object(
@@ -127,6 +130,7 @@ const listPersonnelAction = defineProviderAction(service, {
 
 const getPersonnelAction = defineProviderAction(service, {
   name: "get_personnel",
+  operationType: "read",
   description: "Get one Drata personnel record by ID or email-prefixed identifier.",
   requiredScopes: [],
   inputSchema: s.object(
@@ -150,6 +154,7 @@ const workspaceIdSchema = s.integer("The Drata workspace ID.");
 
 const listControlsAction = defineProviderAction(service, {
   name: "list_controls",
+  operationType: "read",
   description: "List controls in a Drata workspace.",
   requiredScopes: [],
   inputSchema: s.object(
@@ -189,6 +194,7 @@ const listControlsAction = defineProviderAction(service, {
 
 const getControlAction = defineProviderAction(service, {
   name: "get_control",
+  operationType: "read",
   description: "Get one Drata control by ID or code-prefixed identifier.",
   requiredScopes: [],
   inputSchema: s.object(
@@ -215,6 +221,7 @@ const getControlAction = defineProviderAction(service, {
 
 const listVendorsAction = defineProviderAction(service, {
   name: "list_vendors",
+  operationType: "read",
   description: "List vendors in Drata.",
   requiredScopes: [],
   inputSchema: s.object(
@@ -249,6 +256,7 @@ const listVendorsAction = defineProviderAction(service, {
 
 const getVendorAction = defineProviderAction(service, {
   name: "get_vendor",
+  operationType: "read",
   description: "Get one Drata vendor by ID.",
   requiredScopes: [],
   inputSchema: s.object(
@@ -271,6 +279,7 @@ const legacyPageSchema = s.integer("The one-based Drata page number.", {
 
 const listAssetsAction = defineProviderAction(service, {
   name: "list_assets",
+  operationType: "read",
   description: "List one page of Drata asset inventory records, with removed assets excluded unless requested.",
   requiredScopes: [],
   inputSchema: s.object(
@@ -291,6 +300,7 @@ const listAssetsAction = defineProviderAction(service, {
 
 const listMonitorsAction = defineProviderAction(service, {
   name: "list_monitors",
+  operationType: "read",
   description: "List Drata automated monitoring tests with their current result status.",
   requiredScopes: [],
   inputSchema: s.object(
@@ -303,6 +313,7 @@ const listMonitorsAction = defineProviderAction(service, {
 
 const listPoliciesAction = defineProviderAction(service, {
   name: "list_policies",
+  operationType: "read",
   description: "List one page of active Drata policies from the legacy policy endpoint.",
   requiredScopes: [],
   inputSchema: s.object(
@@ -315,6 +326,7 @@ const listPoliciesAction = defineProviderAction(service, {
 
 const listEventsAction = defineProviderAction(service, {
   name: "list_events",
+  operationType: "read",
   description: "List one bounded page of Drata events, newest first by default.",
   requiredScopes: [],
   inputSchema: s.object(
@@ -332,6 +344,7 @@ const listEventsAction = defineProviderAction(service, {
 
 const listFrameworksAction = defineProviderAction(service, {
   name: "list_frameworks",
+  operationType: "read",
   description: "List compliance frameworks enabled in a Drata workspace.",
   requiredScopes: [],
   inputSchema: s.object("The Drata workspace framework lookup.", {
@@ -342,6 +355,7 @@ const listFrameworksAction = defineProviderAction(service, {
 
 const listFrameworkRequirementsAction = defineProviderAction(service, {
   name: "list_framework_requirements",
+  operationType: "read",
   description:
     "List one bounded page of requirements across a Drata workspace's frameworks. Large guidance prose remains in the raw provider records.",
   requiredScopes: [],
@@ -355,6 +369,7 @@ const listFrameworkRequirementsAction = defineProviderAction(service, {
 
 const listEvidenceLibraryAction = defineProviderAction(service, {
   name: "list_evidence_library",
+  operationType: "read",
   description: "List one bounded page of evidence-library items in a Drata workspace.",
   requiredScopes: [],
   inputSchema: s.object(
@@ -372,6 +387,7 @@ const listEvidenceLibraryAction = defineProviderAction(service, {
 
 const getEvidenceItemAction = defineProviderAction(service, {
   name: "get_evidence_item",
+  operationType: "read",
   description: "Get one Drata evidence-library item by ID.",
   requiredScopes: [],
   inputSchema: s.object(
@@ -388,6 +404,7 @@ const getEvidenceItemAction = defineProviderAction(service, {
 
 const listRiskRegistersAction = defineProviderAction(service, {
   name: "list_risk_registers",
+  operationType: "read",
   description: "List Drata risk registers. This endpoint requires the Drata Risk Management product.",
   requiredScopes: [],
   inputSchema: s.object("Pagination for Drata risk registers.", listInputProperties, {
@@ -398,6 +415,7 @@ const listRiskRegistersAction = defineProviderAction(service, {
 
 const listMonitoringTestsAction = defineProviderAction(service, {
   name: "list_monitoring_tests",
+  operationType: "read",
   description: "List one bounded page of monitoring tests in a Drata workspace.",
   requiredScopes: [],
   inputSchema: s.object(
@@ -410,6 +428,7 @@ const listMonitoringTestsAction = defineProviderAction(service, {
 
 const getMonitoringTestAction = defineProviderAction(service, {
   name: "get_monitoring_test",
+  operationType: "read",
   description: "Get a monitoring test after resolving exactly one testId or monitorId in the selected workspace.",
   requiredScopes: [],
   inputSchema: s.object(

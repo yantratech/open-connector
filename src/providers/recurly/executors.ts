@@ -4,8 +4,7 @@ import type {
   ProviderExecutors,
   ProviderProxyExecutor,
 } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
-import type { ApiKeyProviderContext } from "../provider-runtime.ts";
+import type { ProviderActionHandlers, ApiKeyProviderContext } from "../provider-executors.ts";
 
 import { Buffer } from "node:buffer";
 import {
@@ -17,13 +16,9 @@ import {
   optionalString,
   requiredString,
 } from "../../core/cast.ts";
-import {
-  defineApiKeyProviderExecutors,
-  defineProviderProxy,
-  ProviderRequestError,
-  providerUserAgent,
-  requiredInputString,
-} from "../provider-runtime.ts";
+import { defineApiKeyProviderExecutors } from "../provider-executors.ts";
+import { defineProviderProxy } from "../provider-proxy.ts";
+import { ProviderRequestError, providerUserAgent, requiredInputString } from "../provider-runtime.ts";
 
 const service = "recurly";
 const recurlyApiBaseUrl = "https://v3.recurly.com";
@@ -38,7 +33,7 @@ interface RecurlyListPayload {
   next?: unknown;
 }
 
-export const recurlyActionHandlers: ProviderActionHandlers<"recurly", RecurlyActionHandler> = {
+const recurlyActionHandlers: ProviderActionHandlers<"recurly", RecurlyActionHandler> = {
   async list_accounts(input, context) {
     const payload = await requestRecurlyList(input, context, "/accounts", {
       ...buildCommonListQuery(input),
@@ -156,7 +151,7 @@ export const proxy: ProviderProxyExecutor = defineProviderProxy({
   auth: { type: "api_key_basic", suffix: ":" },
 });
 
-export async function validateRecurlyCredential(
+async function validateRecurlyCredential(
   input: Record<string, string>,
   fetcher: typeof fetch,
   signal?: AbortSignal,
@@ -176,9 +171,7 @@ export async function validateRecurlyCredential(
     profile: {
       accountId: siteId ? `recurly:${siteId}` : "recurly",
       displayName: siteId ? `Recurly ${siteId}` : "Recurly API Key",
-      grantedScopes: [],
     },
-    grantedScopes: [],
     metadata: {
       apiBaseUrl: recurlyApiBaseUrl,
       validationEndpoint: "/accounts?limit=1",
@@ -214,7 +207,7 @@ async function requestRecurlyList(
 
 async function requestRecurlyJson(input: {
   path: string;
-  context: Pick<ApiKeyProviderContext, "apiKey" | "fetcher" | "signal">;
+  context: ApiKeyProviderContext;
   mode: "validate" | "execute";
   method?: string;
   query?: Record<string, RecurlyQueryValue>;
@@ -226,8 +219,8 @@ async function requestRecurlyJson(input: {
     response = await input.context.fetcher(buildRecurlyUrl(input.path, input.query), {
       method: input.method ?? "GET",
       headers: {
-        accept: "application/json",
-        authorization: buildBasicAuthHeader(input.context.apiKey),
+        "accept": "application/json",
+        "authorization": buildBasicAuthHeader(input.context.apiKey),
         ...(input.body !== undefined ? { "content-type": "application/json" } : {}),
         "user-agent": providerUserAgent,
       },

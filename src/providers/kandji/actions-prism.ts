@@ -30,6 +30,7 @@ export const kandjiPrismActions: ActionDefinition[] = [
   ...prismCategories.map((category) =>
     defineProviderAction("kandji", {
       name: `prism_${category}`,
+      operationType: "read",
       description: `Read ${category.replaceAll("_", " ")} inventory through Prism. Results are a bounded slice; use the returned offset to continue or request a CSV export for the full inventory.`,
       inputSchema: s.object("The Prism inventory request.", {
         maxResults: s.integer(
@@ -45,6 +46,7 @@ export const kandjiPrismActions: ActionDefinition[] = [
   ),
   defineProviderAction("kandji", {
     name: "prism_count",
+    operationType: "read",
     description:
       "Read the full inventory row count for every Prism category. Failed categories retain a null count and an error.",
     inputSchema: s.object({}),
@@ -55,6 +57,7 @@ export const kandjiPrismActions: ActionDefinition[] = [
   }),
   defineProviderAction("kandji", {
     name: "prism_request_export",
+    operationType: "write",
     description:
       "Start a CSV export for a Prism inventory category. Poll prism_get_export for its completion and download URL.",
     inputSchema: s.object(
@@ -74,6 +77,7 @@ export const kandjiPrismActions: ActionDefinition[] = [
   }),
   defineProviderAction("kandji", {
     name: "prism_get_export",
+    operationType: "read",
     description: "Read a Prism export job's status and download location.",
     inputSchema: s.requiredObject("The export job.", { exportId: s.nonEmptyString("The export job ID.") }),
     outputSchema: s.looseObject("The job state and download location when ready."),

@@ -1,9 +1,8 @@
-export const googleMeetSpaceCreatedScope = "https://www.googleapis.com/auth/meetings.space.created";
-export const googleMeetSpaceReadonlyScope = "https://www.googleapis.com/auth/meetings.space.readonly";
-export const googleMeetSpaceSettingsScope = "https://www.googleapis.com/auth/meetings.space.settings";
-export const googleOpenIdScope = "openid";
-export const googleEmailScope = "email";
-export const googleProfileScope = "profile";
+import { googleIdentityScopes } from "../googleads/scopes.ts";
+
+const googleMeetSpaceCreatedScope = "https://www.googleapis.com/auth/meetings.space.created";
+const googleMeetSpaceReadonlyScope = "https://www.googleapis.com/auth/meetings.space.readonly";
+const googleMeetSpaceSettingsScope = "https://www.googleapis.com/auth/meetings.space.settings";
 
 export const googleMeetCreateScopes: string[] = [googleMeetSpaceCreatedScope];
 export const googleMeetReadScopes: string[] = [googleMeetSpaceReadonlyScope];
@@ -13,7 +12,5 @@ export const googleMeetOAuthScopes: string[] = [
   googleMeetSpaceCreatedScope,
   googleMeetSpaceReadonlyScope,
   googleMeetSpaceSettingsScope,
-  googleOpenIdScope,
-  googleEmailScope,
-  googleProfileScope,
+  ...googleIdentityScopes,
 ];

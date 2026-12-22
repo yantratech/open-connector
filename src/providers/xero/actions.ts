@@ -284,6 +284,7 @@ export const xeroActions: ActionDefinition[] = [
   ...xeroFileActions,
   defineProviderAction(service, {
     name: "list_organisations",
+    operationType: "read",
     description: "List the Xero organisations (tenants) connected to this account.",
     inputSchema: s.object({}, { description: "No input is required." }),
     outputSchema: s.object(
@@ -298,6 +299,7 @@ export const xeroActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "get_organisation",
+    operationType: "read",
     requiredScopes: [xeroSettingsReadScope],
     description: "Get the organisation profile for a tenant.",
     inputSchema: s.object(tenantField, { description: "Organisation lookup input." }),
@@ -320,6 +322,7 @@ export const xeroActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "search_contacts",
+    operationType: "read",
     requiredScopes: [xeroContactsReadScope],
     description: "Search contacts across names, email and contact number, or by exact account number.",
     inputSchema: s.object(
@@ -337,6 +340,7 @@ export const xeroActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "get_contact",
+    operationType: "read",
     requiredScopes: [xeroContactsReadScope],
     description: "Get a contact by ID.",
     inputSchema: s.object(
@@ -347,6 +351,7 @@ export const xeroActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "create_contact",
+    operationType: "write",
     requiredScopes: [xeroContactsWriteScope],
     description: "Create a contact. Requires a connection with the accounting.contacts scope.",
     inputSchema: s.object(
@@ -364,6 +369,7 @@ export const xeroActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "search_invoices",
+    operationType: "read",
     requiredScopes: [xeroInvoicesReadScope],
     description:
       "Search invoices with contact, number, type, date and status filters. Defaults to excluding deleted and voided invoices.",
@@ -386,6 +392,7 @@ export const xeroActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "get_invoice",
+    operationType: "read",
     requiredScopes: [xeroInvoicesReadScope],
     description: "Get an invoice with its line items by ID.",
     inputSchema: s.object(
@@ -396,6 +403,7 @@ export const xeroActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "create_invoice",
+    operationType: "write",
     requiredScopes: [xeroInvoicesWriteScope],
     description: "Create an invoice for a contact. Requires a connection with the accounting.invoices scope.",
     inputSchema: s.object(
@@ -413,6 +421,7 @@ export const xeroActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "update_invoice_status",
+    operationType: "write",
     requiredScopes: [xeroInvoicesWriteScope],
     description:
       "Move an invoice through its lifecycle: submit, approve, or void. Requires the accounting.invoices scope.",
@@ -434,6 +443,7 @@ export const xeroActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "list_accounts",
+    operationType: "read",
     requiredScopes: [xeroSettingsReadScope],
     description: "List the chart of accounts for a tenant.",
     inputSchema: s.object(
@@ -455,6 +465,7 @@ export const xeroActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "get_account",
+    operationType: "read",
     requiredScopes: [xeroSettingsReadScope],
     description: "Get an account by ID.",
     inputSchema: s.object(
@@ -465,6 +476,7 @@ export const xeroActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "search_bank_transactions",
+    operationType: "read",
     requiredScopes: [xeroBankTransactionsReadScope],
     description: "Search bank transactions, overpayments, prepayments, and transfers by status with pagination.",
     inputSchema: s.object(
@@ -486,6 +498,7 @@ export const xeroActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "get_bank_transaction",
+    operationType: "read",
     requiredScopes: [xeroBankTransactionsReadScope],
     description: "Get a bank transaction with its line items by ID.",
     inputSchema: s.object(
@@ -496,6 +509,7 @@ export const xeroActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "get_profit_and_loss",
+    operationType: "read",
     requiredScopes: [xeroProfitAndLossReadScope],
     description: "Get the profit and loss report for a tenant, as labelled sections an agent can summarise.",
     inputSchema: s.object(
@@ -518,6 +532,7 @@ export const xeroActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "get_balance_sheet",
+    operationType: "read",
     requiredScopes: [xeroBalanceSheetReadScope],
     description: "Get the balance sheet report for a tenant, as labelled sections an agent can summarise.",
     inputSchema: s.object(
@@ -537,6 +552,7 @@ export const xeroActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "list_payments",
+    operationType: "read",
     requiredScopes: [xeroPaymentsReadScope],
     description:
       "List payments applied to invoices, credit notes, overpayments, or prepayments. Deleted payments are excluded by default.",
@@ -572,6 +588,7 @@ export const xeroActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "get_payment",
+    operationType: "read",
     requiredScopes: [xeroPaymentsReadScope],
     description: "Get one Xero payment by ID.",
     inputSchema: s.object(
@@ -582,6 +599,7 @@ export const xeroActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "list_quotes",
+    operationType: "read",
     requiredScopes: [xeroInvoicesReadScope],
     description: "List Xero quotes with optional status, contact, and page filters.",
     inputSchema: s.object(
@@ -603,6 +621,7 @@ export const xeroActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "get_quote",
+    operationType: "read",
     requiredScopes: [xeroInvoicesReadScope],
     description: "Get one Xero quote by ID.",
     inputSchema: s.object(
@@ -613,6 +632,7 @@ export const xeroActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "list_purchase_orders",
+    operationType: "read",
     requiredScopes: [xeroInvoicesReadScope],
     description: "List Xero purchase orders with optional status, date, and page filters.",
     inputSchema: s.object(
@@ -635,6 +655,7 @@ export const xeroActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "get_purchase_order",
+    operationType: "read",
     requiredScopes: [xeroInvoicesReadScope],
     description: "Get one Xero purchase order by ID.",
     inputSchema: s.object(
@@ -645,6 +666,7 @@ export const xeroActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "list_items",
+    operationType: "read",
     requiredScopes: [xeroSettingsReadScope],
     description: "List tracked and untracked Xero inventory items.",
     inputSchema: s.object(tenantField, { optional: ["tenant_id"], description: "Item list input." }),
@@ -655,6 +677,7 @@ export const xeroActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "get_item",
+    operationType: "read",
     requiredScopes: [xeroSettingsReadScope],
     description: "Get one Xero inventory item by ID or code.",
     inputSchema: s.object(
@@ -665,6 +688,7 @@ export const xeroActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "list_journals",
+    operationType: "read",
     requiredScopes: [xeroJournalsReadScope],
     description:
       "List up to 100 general-ledger journals after a journal-number offset, oldest first. These are system journals, not manual journals.",
@@ -684,6 +708,7 @@ export const xeroActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "get_journal",
+    operationType: "read",
     requiredScopes: [xeroJournalsReadScope],
     description: "Get one Xero general-ledger journal by ID.",
     inputSchema: s.object(
@@ -694,6 +719,7 @@ export const xeroActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "list_tax_rates",
+    operationType: "read",
     requiredScopes: [xeroSettingsReadScope],
     description: "List tax rates configured for a Xero organisation.",
     inputSchema: s.object(tenantField, { optional: ["tenant_id"], description: "Tax-rate list input." }),
@@ -703,6 +729,7 @@ export const xeroActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "list_tracking_categories",
+    operationType: "read",
     requiredScopes: [xeroSettingsReadScope],
     description: "List Xero tracking categories and their options.",
     inputSchema: s.object(

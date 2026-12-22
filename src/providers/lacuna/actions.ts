@@ -28,25 +28,44 @@ const entityIdSchema = s.union(
   { description: "The Lacuna entity identifier." },
 );
 const entityUrlSchema = s.url("The canonical Lacuna page URL for the entity.");
+const searchResultTypeSchema = s.stringEnum("The Lacuna entity type of the search result.", [
+  "paper",
+  "cluster",
+  "direction",
+  "author",
+  "institution",
+  "venue",
+  "hypothesis",
+  "resource",
+  "benchmark",
+]);
 const searchResultSchema = s.looseRequiredObject(
   "One Lacuna search result. Additional fields depend on the entity type.",
   {
-    type: entityTypeSchema,
+    type: searchResultTypeSchema,
     id: s.nonEmptyString("The Lacuna entity identifier."),
     score: s.number("The relevance score reported by Lacuna."),
-    url: entityUrlSchema,
-    title: s.string("The paper, direction, venue, or hypothesis title when present."),
-    name: s.string("The author or institution name when present."),
-    year: s.integer("The publication year when present."),
+    url: s.url(
+      "The canonical Lacuna page URL for the entity. Resource results link to the external repository, dataset, or model page and carry the Lacuna page in context_url.",
+    ),
+    title: s.string("The paper, direction, venue, hypothesis, resource, or benchmark title when present."),
+    name: s.string("The author, institution, venue, or benchmark name when present."),
+    year: s.nullableInteger("The publication year when present."),
   },
   { optional: ["title", "name", "year"] },
 );
-const searchOutputSchema = s.requiredObject("A page of Lacuna search results.", {
-  query: s.string("The normalized search query."),
-  type_filter: searchFilterTypeSchema,
-  total_results: s.nonNegativeInteger("The total number of matching Lacuna entities."),
-  results: s.array("The matching Lacuna entities.", searchResultSchema),
-});
+const searchOutputSchema = s.looseRequiredObject(
+  "A page of Lacuna search results.",
+  {
+    query: s.string("The normalized search query."),
+    type_filter: searchFilterTypeSchema,
+    total_results: s.nonNegativeInteger("The total number of matching Lacuna entities."),
+    exact_match_type: s.string("The entity type whose name or title matched the query exactly, when present."),
+    partial_match: s.boolean("Whether the results only partially match the query, when present."),
+    results: s.array("The matching Lacuna entities.", searchResultSchema),
+  },
+  { optional: ["exact_match_type", "partial_match"] },
+);
 
 const paperSummarySchema = s.looseRequiredObject(
   "A compact Lacuna paper record. Additional fields may be present in full views.",
@@ -180,6 +199,7 @@ const contextViewSchema = s.stringEnum("The Lacuna response view.", ["context", 
 export const lacunaActions: ActionDefinition[] = [
   defineProviderAction(service, {
     name: "search",
+    operationType: "read",
     description:
       "Search Lacuna's machine-learning research map for papers, research directions, authors, venues, institutions, or generated hypotheses.",
     inputSchema: s.object(
@@ -230,6 +250,7 @@ export const lacunaActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "get_paper",
+    operationType: "read",
     description: "Get a Lacuna paper by artifact ID or Lacuna paper URL.",
     inputSchema: s.object(
       "Input parameters for getting a Lacuna paper.",
@@ -252,6 +273,7 @@ export const lacunaActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "get_direction",
+    operationType: "read",
     description: "Get a Lacuna research direction by numeric ID or Lacuna direction URL.",
     inputSchema: s.object(
       "Input parameters for getting a Lacuna research direction.",
@@ -271,6 +293,7 @@ export const lacunaActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "get_direction_papers",
+    operationType: "read",
     description: "List papers attached to a Lacuna research direction.",
     inputSchema: s.object(
       "Input parameters for listing papers in a Lacuna research direction.",
@@ -292,6 +315,7 @@ export const lacunaActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "get_author_context",
+    operationType: "read",
     description: "Get a source-linked Lacuna research context for an author.",
     inputSchema: s.object(
       "Input parameters for getting a Lacuna author context.",
@@ -306,6 +330,7 @@ export const lacunaActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "get_hypothesis",
+    operationType: "read",
     description: "Get a generated Lacuna research hypothesis by ID or Lacuna hypothesis URL.",
     inputSchema: s.object(
       "Input parameters for getting a Lacuna research hypothesis.",

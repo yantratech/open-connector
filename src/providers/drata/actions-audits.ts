@@ -35,6 +35,7 @@ const auditProperties = { workspaceId, auditId: id };
 export const drataAuditActions: ActionDefinition[] = [
   {
     name: "list_tasks",
+    operationType: "read" as const,
     description: "Read tasks in a workspace.",
     inputSchema: s.object(
       "The task query.",
@@ -45,6 +46,7 @@ export const drataAuditActions: ActionDefinition[] = [
   },
   {
     name: "list_upcoming_tasks",
+    operationType: "read" as const,
     description: "Read upcoming workspace tasks, including account-level renewal tasks.",
     inputSchema: s.object(
       "The upcoming tasks query.",
@@ -55,6 +57,7 @@ export const drataAuditActions: ActionDefinition[] = [
   },
   {
     name: "get_task",
+    operationType: "read" as const,
     description: "Read one workspace task.",
     inputSchema: s.object(
       "The task lookup.",
@@ -65,6 +68,7 @@ export const drataAuditActions: ActionDefinition[] = [
   },
   {
     name: "create_task",
+    operationType: "write" as const,
     description: "Create a workspace task.",
     inputSchema: s.requiredObject("The new task.", {
       workspaceId,
@@ -94,6 +98,7 @@ export const drataAuditActions: ActionDefinition[] = [
   },
   {
     name: "update_task",
+    operationType: "write" as const,
     description: "Update a workspace task's details.",
     inputSchema: s.requiredObject("The task changes.", {
       workspaceId,
@@ -110,6 +115,7 @@ export const drataAuditActions: ActionDefinition[] = [
   },
   {
     name: "perform_task_action",
+    operationType: "write" as const,
     description: "Mark a task complete or incomplete.",
     inputSchema: s.requiredObject("The task state change.", {
       workspaceId,
@@ -120,12 +126,14 @@ export const drataAuditActions: ActionDefinition[] = [
   },
   {
     name: "list_audits",
+    operationType: "read" as const,
     description: "Read the audits available in a workspace.",
     inputSchema: s.object("The audit query.", { workspaceId, ...drataPageProperties }, { required: ["workspaceId"] }),
     outputSchema: drataPageOutput,
   },
   {
     name: "get_audit",
+    operationType: "read" as const,
     description: "Read one workspace audit.",
     inputSchema: s.object(
       "The audit lookup.",
@@ -136,6 +144,7 @@ export const drataAuditActions: ActionDefinition[] = [
   },
   {
     name: "list_audit_requests",
+    operationType: "read" as const,
     description: "Read requests made by an auditor, with status and user filters.",
     inputSchema: s.object(
       "The audit requests query.",
@@ -152,6 +161,7 @@ export const drataAuditActions: ActionDefinition[] = [
   },
   {
     name: "get_audit_request",
+    operationType: "read" as const,
     description: "Read one auditor request.",
     inputSchema: s.object(
       "The audit request lookup.",

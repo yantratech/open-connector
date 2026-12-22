@@ -1,6 +1,7 @@
 import type { CredentialValidationResult } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
-import type { ApiKeyProviderContext, ProviderFetch, ProviderRuntimeHandler } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
+import type { ApiKeyProviderContext, ProviderRuntimeHandler } from "../provider-executors.ts";
+import type { ProviderFetch } from "../provider-runtime.ts";
 
 import { compactObject, optionalRecord, optionalString } from "../../core/cast.ts";
 import {
@@ -11,7 +12,7 @@ import {
   requiredInputString,
 } from "../provider-runtime.ts";
 
-export const retentlyApiBaseUrl = "https://app.retently.com";
+const retentlyApiBaseUrl = "https://app.retently.com";
 
 type RetentlyPhase = "validate" | "execute";
 type RetentlyActionHandler = ProviderRuntimeHandler<ApiKeyProviderContext>;
@@ -183,7 +184,6 @@ export async function validateRetentlyCredential(
       accountId: accountId ?? "api_key",
       displayName: accountName ? `Retently ${accountName}` : accountId ? `Retently ${accountId}` : "Retently API Key",
     },
-    grantedScopes: [],
     metadata: compactObject({
       accountId,
       accountName,
@@ -274,7 +274,7 @@ function buildRetentlyUrl(
 
 function buildRetentlyHeaders(apiKey: string, hasBody: boolean): Record<string, string> {
   const headers: Record<string, string> = {
-    accept: "application/json",
+    "accept": "application/json",
     "user-agent": providerUserAgent,
     "x-api-key": apiKey,
   };

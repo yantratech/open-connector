@@ -1,18 +1,22 @@
 import type { CredentialValidators, ProviderExecutors, ProviderProxyExecutor } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
-import type { OAuthProviderContext } from "../provider-runtime.ts";
+import type { ProviderOAuthRuntime } from "../../oauth/oauth-token.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
+import type { OAuthProviderContext } from "../provider-executors.ts";
 
 import { compactObject, objectArray, optionalInteger, optionalRecord, optionalString } from "../../core/cast.ts";
-import { googleJsonRequest } from "../google-runtime.ts";
+import { revokeAccessToken } from "../gmail/shared/revocation.ts";
 import {
-  defineOAuthProviderExecutors,
-  defineProviderProxy,
-  providerInputError,
-  ProviderRequestError,
-} from "../provider-runtime.ts";
+  defineGoogleProviderExecutors,
+  googleBearerProxyAuth,
+  googleServiceAccountValidator,
+} from "../googledrive/runtime-auth.ts";
+import { googleJsonRequest } from "../googledrive/runtime-request.ts";
+import { defineProviderProxy } from "../provider-proxy.ts";
+import { providerInputError, ProviderRequestError } from "../provider-runtime.ts";
+import { googleSlidesOAuthScopes } from "./scopes.ts";
 
-export const slidesApiBaseUrl = "https://slides.googleapis.com/v1";
-export const googleDriveApiBaseUrl = "https://www.googleapis.com/drive/v3";
+const slidesApiBaseUrl = "https://slides.googleapis.com/v1";
+const googleDriveApiBaseUrl = "https://www.googleapis.com/drive/v3";
 
 const service = "googleslides";
 const googleUserInfoUrl = "https://www.googleapis.com/oauth2/v3/userinfo";
@@ -52,7 +56,7 @@ interface BatchUpdatePayload {
   writeControl?: Record<string, unknown>;
 }
 
-export const googleSlidesActionHandlers: ProviderActionHandlers<"googleslides", GoogleSlidesActionHandler> = {
+const googleSlidesActionHandlers: ProviderActionHandlers<"googleslides", GoogleSlidesActionHandler> = {
   create_presentation: createPresentation,
   presentations_get: getPresentation,
   presentations_batch_update: batchUpdatePresentation,
@@ -62,7 +66,9 @@ export const googleSlidesActionHandlers: ProviderActionHandlers<"googleslides", 
   presentations_copy_from_template: copyPresentationFromTemplate,
 };
 
-export const executors: ProviderExecutors = defineOAuthProviderExecutors(service, googleSlidesActionHandlers);
+export const executors: ProviderExecutors = defineGoogleProviderExecutors(service, googleSlidesActionHandlers, {
+  scopes: googleSlidesOAuthScopes,
+});
 
 export const credentialValidators: CredentialValidators = {
   async oauth2(input, { fetcher, signal }) {
@@ -85,6 +91,7 @@ export const credentialValidators: CredentialValidators = {
       },
     };
   },
+  customCredential: googleServiceAccountValidator(service, googleSlidesOAuthScopes),
 };
 
 async function createPresentation(input: Record<string, unknown>, context: GoogleSlidesRuntimeContext) {
@@ -354,5 +361,7 @@ function requireString(value: string | undefined, message: string): string {
 export const proxy: ProviderProxyExecutor = defineProviderProxy({
   service,
   baseUrl: "https://slides.googleapis.com/v1",
-  auth: { type: "oauth_bearer" },
+  auth: googleBearerProxyAuth(googleSlidesOAuthScopes),
 });
+
+export const oauth: ProviderOAuthRuntime = { revokeAccessToken };

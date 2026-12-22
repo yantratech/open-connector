@@ -3,7 +3,7 @@ import type { InsitesActionName } from "./actions.ts";
 import { compactObject, requiredString } from "../../core/cast.ts";
 import { createProviderTimeout, ProviderRequestError, providerUserAgent } from "../provider-runtime.ts";
 
-export interface InsitesCredentialCheck {
+interface InsitesCredentialCheck {
   providerAccountId?: string;
   accountLabel: string;
   providerScopes: string[];
@@ -153,7 +153,7 @@ async function requestInsites(input: {
   }
 
   const headers: Record<string, string> = {
-    accept: "application/json",
+    "accept": "application/json",
     "api-key": input.apiKey,
     "user-agent": providerUserAgent,
   };

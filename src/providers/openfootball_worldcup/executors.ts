@@ -1,11 +1,11 @@
 import type { ExecutionContext, ProviderExecutors, ProviderProxyExecutor } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
 
 import { optionalRawString } from "../../core/cast.ts";
+import { defineProviderExecutors } from "../provider-executors.ts";
+import { defineProviderProxy } from "../provider-proxy.ts";
 import {
   createProviderTimeout,
-  defineProviderExecutors,
-  defineProviderProxy,
   isAbortLikeError,
   ProviderRequestError,
   providerUserAgent,
@@ -28,7 +28,7 @@ type OpenfootballWorldcupActionHandler = (
   context: OpenfootballWorldcupContext,
 ) => Promise<unknown>;
 
-export const openfootballWorldcupActionHandlers: ProviderActionHandlers<
+const openfootballWorldcupActionHandlers: ProviderActionHandlers<
   "openfootball_worldcup",
   OpenfootballWorldcupActionHandler
 > = {
@@ -153,7 +153,7 @@ async function requestJson(url: string, context: OpenfootballWorldcupContext, la
     const response = await context.fetcher(url, {
       method: "GET",
       headers: {
-        accept: "application/json",
+        "accept": "application/json",
         "user-agent": providerUserAgent,
       },
       signal: timeout.signal,

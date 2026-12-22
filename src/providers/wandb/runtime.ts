@@ -1,10 +1,6 @@
 import type { CredentialValidationResult } from "../../core/types.ts";
-import type {
-  ProviderActionHandlers,
-  ProviderActionSources,
-  ProviderFetch,
-  ProviderRuntimeHandler,
-} from "../provider-runtime.ts";
+import type { ProviderActionHandlers, ProviderActionSources, ProviderRuntimeHandler } from "../provider-executors.ts";
+import type { ProviderFetch } from "../provider-runtime.ts";
 import type { Client } from "@modelcontextprotocol/client";
 
 import { UnauthorizedError } from "@modelcontextprotocol/client";
@@ -14,9 +10,10 @@ import { createHash } from "node:crypto";
 import { optionalRecord, optionalString } from "../../core/cast.ts";
 import { assertPublicHttpUrl, isPrivateNetworkAccessAllowed } from "../../core/request.ts";
 import { withMcpClient } from "../mcp-client.ts";
-import { mapProviderActionSources, providerUserAgent, ProviderRequestError } from "../provider-runtime.ts";
+import { mapProviderActionSources } from "../provider-executors.ts";
+import { providerUserAgent, ProviderRequestError } from "../provider-runtime.ts";
 
-export interface WandbMcpContext {
+interface WandbMcpContext {
   endpoint: URL;
   apiKey: string;
   availableActions?: ReadonlySet<string>;
@@ -29,7 +26,7 @@ type WandbMcpToolResult = Awaited<ReturnType<Client["callTool"]>>;
 const defaultEndpoint = "https://mcp.withwandb.com/mcp";
 const requestTimeoutMs = 60_000;
 
-export const wandbMcpTools: ProviderActionSources<"wandb", string> = {
+const wandbMcpTools: ProviderActionSources<"wandb", string> = {
   query_weave_traces: "query_weave_traces_tool",
   count_weave_traces: "count_weave_traces_tool",
   resolve_trace_roots: "resolve_trace_roots_tool",
@@ -109,7 +106,6 @@ export async function validateWandbMcpCredential(
       accountId: `wandb:mcp:${credentialHash}`,
       displayName: `W&B MCP · ${context.endpoint.host}`,
     },
-    grantedScopes: [],
     metadata: {
       mcpEndpoint: endpointId,
       discoveredToolCount: discoveredTools.length,
@@ -139,7 +135,7 @@ export function normalizeWandbMcpEndpoint(
   return url;
 }
 
-export async function callWandbMcpTool(
+async function callWandbMcpTool(
   context: WandbMcpContext,
   toolName: string,
   args: Record<string, unknown>,
@@ -171,7 +167,7 @@ async function listWandbMcpTools(context: WandbMcpContext): Promise<string[]> {
 
 async function withWandbMcpClient<T>(context: WandbMcpContext, run: (client: Client) => Promise<T>): Promise<T> {
   const headers = new Headers({
-    authorization: `Bearer ${context.apiKey}`,
+    "authorization": `Bearer ${context.apiKey}`,
     "user-agent": providerUserAgent,
   });
   return withMcpClient(

@@ -1,11 +1,11 @@
 import type { CredentialValidators, ProviderExecutors, ProviderProxyExecutor } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
 
 import { compactObject, optionalBoolean, optionalNumber, optionalRecord, optionalString } from "../../core/cast.ts";
+import { defineApiKeyProviderExecutors } from "../provider-executors.ts";
+import { defineProviderProxy } from "../provider-proxy.ts";
 import {
   createProviderTimeout,
-  defineApiKeyProviderExecutors,
-  defineProviderProxy,
   providerUserAgent,
   ProviderRequestError,
   readProviderTextBody,
@@ -24,7 +24,7 @@ interface NutrientContext {
 
 type NutrientActionHandler = (input: Record<string, unknown>, context: NutrientContext) => Promise<unknown>;
 
-export const nutrientDocumentWebServicesApiActionHandlers: ProviderActionHandlers<
+const nutrientDocumentWebServicesApiActionHandlers: ProviderActionHandlers<
   "nutrient_document_web_services_api",
   NutrientActionHandler
 > = {
@@ -113,7 +113,6 @@ export const credentialValidators: CredentialValidators = {
           ? `Nutrient DWS ${account.subscriptionType} account`
           : "Nutrient DWS API Key",
       },
-      grantedScopes: [],
       metadata: compactObject({
         apiBaseUrl: nutrientApiBaseUrl,
         validationEndpoint: "/account/info",
@@ -140,8 +139,8 @@ async function nutrientJsonRequest(
     const response = await context.fetcher(new URL(path, nutrientApiBaseUrl), {
       method: input.method,
       headers: {
-        accept: "application/json",
-        authorization: `Bearer ${context.apiKey}`,
+        "accept": "application/json",
+        "authorization": `Bearer ${context.apiKey}`,
         "user-agent": providerUserAgent,
         ...(input.body ? { "content-type": "application/json" } : {}),
       },

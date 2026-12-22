@@ -6,7 +6,7 @@ export const aliyunStsApiVersion = "2015-04-01";
 const stsTimeoutMs = 10_000;
 const defaultRoleSessionName = "oomol-connect";
 
-export interface AliyunStsCredential {
+interface AliyunStsCredential {
   accessKeyId: string;
   accessKeySecret: string;
   securityToken: string;
@@ -18,7 +18,7 @@ export interface AliyunStsCredential {
   } | null;
 }
 
-export interface AssumeAliyunRoleInput {
+interface AssumeAliyunRoleInput {
   accessKeyId: string;
   accessKeySecret: string;
   roleArn: string;
@@ -66,7 +66,7 @@ export async function assumeAliyunRole(
     response = await fetcher(aliyunStsEndpoint, {
       method: "POST",
       headers: {
-        accept: "application/json",
+        "accept": "application/json",
         "content-type": "application/x-www-form-urlencoded",
         "user-agent": providerUserAgent,
       },

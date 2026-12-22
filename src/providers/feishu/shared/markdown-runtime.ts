@@ -1,17 +1,17 @@
 import { providerInputError, ProviderRequestError } from "../../provider-runtime.ts";
 
-export interface FeishuMarkdownDownloadInput {
+interface FeishuMarkdownDownloadInput {
   readonly fileToken: string;
   readonly version?: string;
 }
 
-export interface FeishuMarkdownDownloadResult {
+interface FeishuMarkdownDownloadResult {
   readonly markdown: string;
   readonly fileName?: string;
   readonly version?: string;
 }
 
-export interface FeishuMarkdownUploadInput {
+interface FeishuMarkdownUploadInput {
   readonly fileToken?: string;
   readonly fileName: string;
   readonly markdown: string;
@@ -19,14 +19,14 @@ export interface FeishuMarkdownUploadInput {
   readonly parentNode: string;
 }
 
-export interface FeishuMarkdownUploadResult {
+interface FeishuMarkdownUploadResult {
   readonly fileToken: string;
   readonly fileName?: string;
   readonly version?: string;
   readonly url?: string;
 }
 
-export interface FeishuMarkdownFileMetadata {
+interface FeishuMarkdownFileMetadata {
   readonly fileName?: string;
   readonly url?: string;
 }
@@ -249,11 +249,10 @@ interface PatchResult {
 function applyPatch(markdown: string, pattern: string, replacement: string, regex: boolean): PatchResult {
   if (!regex) {
     return {
-      markdown: markdown.replaceAll(pattern, replacement),
+      markdown: markdown.replaceAll(pattern, () => replacement),
       matchCount: markdown.split(pattern).length - 1,
     };
   }
-
   let expression: RegExp;
   try {
     expression = new RegExp(pattern, "g");

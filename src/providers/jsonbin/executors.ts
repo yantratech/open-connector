@@ -1,10 +1,11 @@
 import type { CredentialValidators, ProviderExecutors, ProviderProxyExecutor } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
 
 import { optionalRecord, optionalString, requiredRecord, requiredString } from "../../core/cast.ts";
+import { defineApiKeyProviderExecutors } from "../provider-executors.ts";
+import { defineProviderProxy } from "../provider-proxy.ts";
 import {
-  defineApiKeyProviderExecutors,
-  defineProviderProxy,
+  encodeNonDotPathSegment,
   providerInputError,
   providerUserAgent,
   ProviderRequestError,
@@ -70,7 +71,6 @@ export const credentialValidators: CredentialValidators = {
         accountId: "api_key",
         displayName: "JSONBin.io Master Key",
       },
-      grantedScopes: [],
       metadata: {
         apiBaseUrl: jsonbinApiBaseUrl,
         validationEndpoint: jsonbinValidationPath,
@@ -102,11 +102,9 @@ async function createBin(input: Record<string, unknown>, context: JsonbinActionC
 }
 
 async function readBin(input: Record<string, unknown>, context: JsonbinActionContext): Promise<unknown> {
-  const url = buildJsonbinUrl(`/b/${readBinIdPathSegment(input.binId)}`);
+  const binId = readBinIdPathSegment(input.binId);
   const version = optionalString(input.version);
-  if (version) {
-    url.searchParams.set("version", version);
-  }
+  const url = buildJsonbinUrl(version ? `/b/${binId}/${encodeNonDotPathSegment(version)}` : `/b/${binId}`);
 
   const response = await jsonbinFetch(url, {
     method: "GET",
@@ -159,7 +157,7 @@ async function deleteBin(input: Record<string, unknown>, context: JsonbinActionC
 function jsonbinHeaders(apiKey: string, extraHeaders: Record<string, string | undefined> = {}): Record<string, string> {
   return pruneHeaders({
     "X-Master-Key": apiKey,
-    accept: "application/json",
+    "accept": "application/json",
     "user-agent": providerUserAgent,
     ...extraHeaders,
   });

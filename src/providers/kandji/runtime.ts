@@ -1,10 +1,11 @@
 import type { CredentialValidationResult } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
 import type { KandjiActionContext } from "./runtime-request.ts";
 
 import { createHash } from "node:crypto";
 import { compactObject, optionalBoolean, optionalInteger, optionalRecord, optionalString } from "../../core/cast.ts";
-import { combineProviderActionHandlers, ProviderRequestError } from "../provider-runtime.ts";
+import { combineProviderActionHandlers } from "../provider-executors.ts";
+import { ProviderRequestError } from "../provider-runtime.ts";
 import { kandjiDeviceHandlers } from "./runtime-devices.ts";
 import { kandjiFleetHandlers } from "./runtime-fleet.ts";
 import { kandjiLibraryHandlers } from "./runtime-library.ts";

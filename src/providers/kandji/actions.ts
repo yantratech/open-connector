@@ -55,6 +55,7 @@ export const kandjiActions: ActionDefinition[] = [
   ...kandjiPrismActions,
   defineProviderAction(service, {
     name: "list_blueprints",
+    operationType: "read",
     description: "List Kandji blueprints with optional ID, name, and pagination filters.",
     inputSchema: s.object(
       "The input payload for listing Kandji blueprints.",
@@ -78,6 +79,7 @@ export const kandjiActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "get_blueprint",
+    operationType: "read",
     description: "Get a Kandji blueprint by ID.",
     inputSchema: s.object("The input payload for getting a Kandji blueprint.", {
       blueprintId: s.uuid("The unique identifier of the Kandji blueprint to retrieve."),
@@ -88,6 +90,7 @@ export const kandjiActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "list_users",
+    operationType: "read",
     description: "List Kandji directory users with optional filters and cursor pagination.",
     inputSchema: s.object(
       "The input payload for listing Kandji users.",
@@ -111,6 +114,7 @@ export const kandjiActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "get_user",
+    operationType: "read",
     description: "Get a Kandji directory user by ID.",
     inputSchema: s.object("The input payload for getting a Kandji user.", {
       userId: s.uuid("The unique identifier of the Kandji directory user to retrieve."),
@@ -121,6 +125,7 @@ export const kandjiActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "list_devices",
+    operationType: "read",
     description: "List devices enrolled in Kandji with bounded native pagination and common fleet filters.",
     inputSchema: s.object(
       "Filters and pagination for Kandji devices.",
@@ -163,12 +168,14 @@ export const kandjiActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "get_device",
+    operationType: "read",
     description: "Get the Kandji summary record for one device.",
     inputSchema: s.object("The Kandji device lookup.", { deviceId: deviceIdSchema }),
     outputSchema: rawObjectSchema,
   }),
   defineProviderAction(service, {
     name: "get_device_details",
+    operationType: "read",
     description:
       "Get comprehensive Kandji hardware, MDM, activation-lock, FileVault, and agent details for one device.",
     inputSchema: s.object("The Kandji device-detail lookup.", { deviceId: deviceIdSchema }),
@@ -176,6 +183,7 @@ export const kandjiActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "get_device_apps",
+    operationType: "read",
     description: "List installed applications reported by one Kandji device.",
     inputSchema: s.object("The Kandji device applications lookup.", { deviceId: deviceIdSchema }),
     outputSchema: s.object("Applications installed on the Kandji device.", {
@@ -185,6 +193,7 @@ export const kandjiActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "get_device_status",
+    operationType: "read",
     description:
       "Get a Kandji device's library-item and parameter compliance status. Status values use mixed case upstream.",
     inputSchema: s.object("The Kandji device status lookup.", { deviceId: deviceIdSchema }),
@@ -192,6 +201,7 @@ export const kandjiActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "get_device_activity",
+    operationType: "read",
     description: "Get one bounded page of MDM commands, check-ins, installs, and state changes for a Kandji device.",
     inputSchema: s.object(
       "Pagination for Kandji device activity.",
@@ -207,6 +217,7 @@ export const kandjiActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "get_audit_events",
+    operationType: "read",
     description: "Get one bounded page of Kandji administrator audit events for compliance evidence and forensics.",
     inputSchema: s.object(
       "Filters and pagination for Kandji audit events.",
@@ -227,6 +238,7 @@ export const kandjiActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "list_vulnerabilities",
+    operationType: "read",
     description: "List CVEs detected by Kandji Vulnerability Management with page/size pagination.",
     inputSchema: s.object(
       "Filters and pagination for Kandji vulnerabilities.",
@@ -247,12 +259,14 @@ export const kandjiActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "get_vulnerability",
+    operationType: "read",
     description: "Get one CVE from Kandji Vulnerability Management.",
     inputSchema: s.object("The Kandji vulnerability lookup.", { cveId: cveIdSchema }),
     outputSchema: rawObjectSchema,
   }),
   defineProviderAction(service, {
     name: "get_vulnerability_devices",
+    operationType: "read",
     description: "List devices affected by one Kandji vulnerability.",
     inputSchema: s.object(
       "The vulnerability-device lookup and pagination.",
@@ -269,6 +283,7 @@ export const kandjiActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "get_vulnerability_software",
+    operationType: "read",
     description: "List software affected by one Kandji vulnerability.",
     inputSchema: s.object(
       "The vulnerability-software lookup and pagination.",
@@ -285,6 +300,7 @@ export const kandjiActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "list_vulnerability_detections",
+    operationType: "read",
     description: "List Kandji vulnerability detections, optionally filtered by CVE or device.",
     inputSchema: s.object(
       "Filters and pagination for Kandji vulnerability detections.",

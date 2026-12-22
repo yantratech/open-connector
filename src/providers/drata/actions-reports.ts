@@ -7,6 +7,7 @@ import { drataIdentifier as id, drataRecordOutput, drataWorkspaceId as workspace
 export const drataReportsActions: ActionDefinition[] = [
   {
     name: "check_control_status",
+    operationType: "read" as const,
     description:
       "Check control readiness using external evidence, library reports, mapped policies and monitor tests. Archived controls are excluded by default.",
     inputSchema: s.object(
@@ -26,6 +27,7 @@ export const drataReportsActions: ActionDefinition[] = [
   },
   {
     name: "check_monitors",
+    operationType: "read" as const,
     description:
       "Summarize monitor status and return a bounded result page. Error is a subset of failing; testing monitors retain their last result.",
     inputSchema: s.object(
@@ -41,6 +43,7 @@ export const drataReportsActions: ActionDefinition[] = [
   },
   {
     name: "check_personnel_compliance",
+    operationType: "read" as const,
     description:
       "Check personnel using Drata's authoritative complianceChecks. Missing checks remain unknown; excluded checks do not count as failures.",
     inputSchema: s.object(
@@ -52,6 +55,7 @@ export const drataReportsActions: ActionDefinition[] = [
   },
   {
     name: "check_vendor_risk",
+    operationType: "read" as const,
     description:
       "Summarize vendor risk, MFA and completed security reviews. Archived vendors remain marked and review lookup failures remain unknown.",
     inputSchema: s.object(
@@ -63,6 +67,7 @@ export const drataReportsActions: ActionDefinition[] = [
   },
   {
     name: "list_vendor_security_review_statuses",
+    operationType: "read" as const,
     description:
       "Read vendor review posture. Scheduled and in-progress reviews are not counted as completed; inaccessible review data remains unknown.",
     inputSchema: s.object(
@@ -74,6 +79,7 @@ export const drataReportsActions: ActionDefinition[] = [
   },
   {
     name: "get_compliance_summary",
+    operationType: "read" as const,
     description:
       "Summarize workspace controls, monitoring, personnel, vendors, policies, devices and connections with explicit completeness metadata.",
     inputSchema: s.object(
@@ -85,6 +91,7 @@ export const drataReportsActions: ActionDefinition[] = [
   },
   {
     name: "run_gap_analysis",
+    operationType: "read" as const,
     description:
       "Identify control, monitoring, personnel and vendor compliance gaps. Unknown data remains separate from confirmed failures.",
     inputSchema: s.object(
@@ -96,6 +103,7 @@ export const drataReportsActions: ActionDefinition[] = [
   },
   {
     name: "get_framework_requirement_readiness_rollup",
+    operationType: "read" as const,
     description:
       "Compute requirement readiness from all mapped controls, preserving archived scope and cross-checking Drata's reported framework totals.",
     inputSchema: s.object(

@@ -67,6 +67,7 @@ const trelloCardSchema = s.object(
     id: s.string("Trello card ID."),
     boardId: s.string("Trello board ID that owns the card."),
     listId: s.string("Trello list ID that contains the card."),
+    memberIds: s.array("IDs of the members assigned to the card.", trelloId("Trello member ID.")),
     name: s.string("Card name."),
     description: s.string("Card description."),
     url: s.url("Public Trello card URL."),
@@ -74,9 +75,23 @@ const trelloCardSchema = s.object(
     closed: s.boolean("Whether the card is closed."),
     due: s.nullable(s.dateTime("Card due date in ISO 8601 format.")),
     dueComplete: s.boolean("Whether the card due date is marked complete."),
+    dateLastActivity: s.dateTime("The last activity time on the card, including checklist updates."),
   },
   {
-    optional: ["id", "boardId", "listId", "name", "description", "url", "shortUrl", "closed", "due", "dueComplete"],
+    optional: [
+      "id",
+      "boardId",
+      "listId",
+      "memberIds",
+      "name",
+      "description",
+      "url",
+      "shortUrl",
+      "closed",
+      "due",
+      "dueComplete",
+      "dateLastActivity",
+    ],
     additionalProperties: true,
   },
 );
@@ -128,15 +143,23 @@ const trelloAttachmentSchema = s.object(
   {
     id: s.string("Trello attachment ID."),
     name: s.string("Attachment name."),
+    fileName: s.string("Original filename of an uploaded attachment."),
+    mimeType: s.string("MIME type of an uploaded attachment."),
+    isUpload: s.boolean("Whether the attachment is an uploaded file."),
     url: s.url("Attachment URL."),
     bytes: s.nullable(s.integer("Attachment size in bytes.")),
     date: s.dateTime("Attachment creation timestamp in ISO 8601 format."),
   },
   {
-    optional: ["id", "name", "url", "bytes", "date"],
+    optional: ["id", "name", "fileName", "mimeType", "isUpload", "url", "bytes", "date"],
     additionalProperties: true,
   },
 );
+
+const cardAttachmentInput = s.object("Attachment to read.", {
+  cardId: trelloId("Trello card ID or short link."),
+  attachmentId: trelloId("Trello attachment ID."),
+});
 
 const optionalMemberIdInput = {
   memberId: trelloId("Trello member ID or the me shortcut. Defaults to me."),
@@ -198,6 +221,7 @@ const updateCardInputSchema = s.object(
 export const trelloActions: ActionDefinition[] = [
   defineProviderAction(service, {
     name: "get_member",
+    operationType: "read",
     description: "Get a Trello member, defaulting to the authenticated member.",
     requiredScopes: [],
     inputSchema: s.object(
@@ -216,6 +240,7 @@ export const trelloActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "list_member_boards",
+    operationType: "read",
     description: "List Trello boards visible to a member.",
     requiredScopes: [],
     inputSchema: s.object(
@@ -243,6 +268,7 @@ export const trelloActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "get_board",
+    operationType: "read",
     description: "Get a Trello board by ID.",
     requiredScopes: [],
     inputSchema: s.object(
@@ -261,6 +287,7 @@ export const trelloActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "create_board",
+    operationType: "write",
     description: "Create a Trello board.",
     requiredScopes: [],
     inputSchema: s.object("Input parameters for creating a Trello board.", boardCreateInput, {
@@ -272,6 +299,7 @@ export const trelloActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "list_board_lists",
+    operationType: "read",
     description: "List Trello lists on a board.",
     requiredScopes: [],
     inputSchema: s.object(
@@ -290,6 +318,7 @@ export const trelloActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "create_list",
+    operationType: "write",
     description: "Create a Trello list on a board.",
     requiredScopes: [],
     inputSchema: s.object(
@@ -308,6 +337,7 @@ export const trelloActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "update_list",
+    operationType: "write",
     description: "Update a Trello list name or position.",
     requiredScopes: [],
     inputSchema: s.object(
@@ -326,6 +356,7 @@ export const trelloActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "archive_list",
+    operationType: "destructive",
     description: "Archive a Trello list.",
     requiredScopes: [],
     inputSchema: s.object("Input parameters for archiving a Trello list.", {
@@ -337,6 +368,7 @@ export const trelloActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "list_board_cards",
+    operationType: "read",
     description: "List Trello cards on a board.",
     requiredScopes: [],
     inputSchema: s.object(
@@ -356,6 +388,7 @@ export const trelloActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "list_board_members",
+    operationType: "read",
     description: "List Trello members on a board.",
     requiredScopes: [],
     inputSchema: s.object(
@@ -374,6 +407,7 @@ export const trelloActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "list_board_labels",
+    operationType: "read",
     description: "List Trello labels on a board.",
     requiredScopes: [],
     inputSchema: s.object("Input parameters for listing Trello board labels.", {
@@ -385,6 +419,7 @@ export const trelloActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "get_card",
+    operationType: "read",
     description: "Get a Trello card by ID or short link.",
     requiredScopes: [],
     inputSchema: s.object(
@@ -403,6 +438,7 @@ export const trelloActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "create_card",
+    operationType: "write",
     description: "Create a Trello card in a list.",
     requiredScopes: [],
     inputSchema: s.object(
@@ -421,6 +457,7 @@ export const trelloActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "move_card",
+    operationType: "write",
     description: "Move a Trello card to another list.",
     requiredScopes: [],
     inputSchema: s.object(
@@ -440,6 +477,7 @@ export const trelloActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "archive_card",
+    operationType: "destructive",
     description: "Archive a Trello card.",
     requiredScopes: [],
     inputSchema: s.object("Input parameters for archiving a Trello card.", {
@@ -451,6 +489,7 @@ export const trelloActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "update_card",
+    operationType: "write",
     description: "Update a Trello card by ID or short link.",
     requiredScopes: [],
     inputSchema: updateCardInputSchema,
@@ -460,6 +499,7 @@ export const trelloActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "add_card_comment",
+    operationType: "write",
     description: "Add a comment action to a Trello card.",
     requiredScopes: [],
     inputSchema: s.object("Input parameters for adding a Trello card comment.", {
@@ -471,7 +511,27 @@ export const trelloActions: ActionDefinition[] = [
     }),
   }),
   defineProviderAction(service, {
+    name: "list_card_activity",
+    operationType: "read",
+    description:
+      "List activity on a Trello card, newest first. Pass the last action ID as before to read the next page.",
+    requiredScopes: ["read:board:trello"],
+    inputSchema: s.object(
+      "Card activity to read.",
+      {
+        cardId: trelloId("Trello card ID or short link."),
+        limit: s.integer("Maximum number of actions per page. Defaults to 50.", { minimum: 1, maximum: 1000 }),
+        before: trelloId("Return actions older than this action ID."),
+      },
+      { optional: ["limit", "before"] },
+    ),
+    outputSchema: s.object("Activity returned by Trello.", {
+      actions: s.array("Card actions, newest first.", trelloActionSchema),
+    }),
+  }),
+  defineProviderAction(service, {
     name: "list_card_comments",
+    operationType: "read",
     description: "List comment actions on a Trello card.",
     requiredScopes: [],
     inputSchema: s.object(
@@ -493,6 +553,7 @@ export const trelloActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "add_card_member",
+    operationType: "write",
     description: "Assign a Trello member to a card.",
     requiredScopes: [],
     inputSchema: s.object("Input parameters for assigning a Trello member to a card.", {
@@ -503,6 +564,7 @@ export const trelloActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "remove_card_member",
+    operationType: "destructive",
     description: "Remove a Trello member from a card.",
     requiredScopes: [],
     inputSchema: s.object("Input parameters for removing a Trello member from a card.", {
@@ -513,6 +575,7 @@ export const trelloActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "add_card_label",
+    operationType: "write",
     description: "Add a Trello label to a card.",
     requiredScopes: [],
     inputSchema: s.object("Input parameters for adding a Trello label to a card.", {
@@ -523,6 +586,7 @@ export const trelloActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "remove_card_label",
+    operationType: "destructive",
     description: "Remove a Trello label from a card.",
     requiredScopes: [],
     inputSchema: s.object("Input parameters for removing a Trello label from a card.", {
@@ -533,6 +597,7 @@ export const trelloActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "create_checklist",
+    operationType: "write",
     description: "Create a Trello checklist on a card.",
     requiredScopes: [],
     inputSchema: s.object("Input parameters for creating a Trello checklist.", {
@@ -545,6 +610,7 @@ export const trelloActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "list_card_checklists",
+    operationType: "read",
     description: "List Trello checklists on a card.",
     requiredScopes: [],
     inputSchema: s.object("Input parameters for listing Trello card checklists.", {
@@ -556,6 +622,7 @@ export const trelloActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "add_checkitem",
+    operationType: "write",
     description: "Add a check item to a Trello checklist.",
     requiredScopes: [],
     inputSchema: s.object(
@@ -576,6 +643,7 @@ export const trelloActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "update_checkitem_state",
+    operationType: "write",
     description: "Update a Trello check item state on a card.",
     requiredScopes: [],
     inputSchema: s.object("Input parameters for updating a Trello check item state.", {
@@ -588,7 +656,41 @@ export const trelloActions: ActionDefinition[] = [
     }),
   }),
   defineProviderAction(service, {
+    name: "list_card_attachments",
+    operationType: "read",
+    description: "List uploaded files and external links attached to a Trello card.",
+    requiredScopes: ["read:board:trello"],
+    inputSchema: s.object("Card to read.", { cardId: trelloId("Trello card ID or short link.") }),
+    outputSchema: s.object("Attachments on the card.", {
+      attachments: s.array("Card attachments.", trelloAttachmentSchema),
+    }),
+  }),
+  defineProviderAction(service, {
+    name: "get_card_attachment",
+    operationType: "read",
+    description: "Get metadata for one attachment on a Trello card.",
+    requiredScopes: ["read:board:trello"],
+    inputSchema: cardAttachmentInput,
+    outputSchema: s.object("The requested attachment.", { attachment: trelloAttachmentSchema }),
+  }),
+  defineProviderAction(service, {
+    name: "download_card_attachment",
+    operationType: "read",
+    description:
+      "Download a file uploaded to a Trello card into temporary file storage. For external links, use get_card_attachment.",
+    requiredScopes: ["read:board:trello"],
+    inputSchema: cardAttachmentInput,
+    outputSchema: s.object("The downloaded file in temporary storage.", {
+      fileId: s.string("Transit file ID."),
+      downloadUrl: s.string("URL to retrieve the stored file."),
+      name: s.string("Attachment filename."),
+      mimeType: s.string("Attachment MIME type."),
+      sizeBytes: s.nonNegativeInteger("File size in bytes."),
+    }),
+  }),
+  defineProviderAction(service, {
     name: "add_card_attachment_url",
+    operationType: "write",
     description: "Attach an external URL to a Trello card.",
     requiredScopes: [],
     inputSchema: s.object(
@@ -608,6 +710,7 @@ export const trelloActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "search",
+    operationType: "read",
     description: "Search Trello cards, boards, members, and organizations.",
     requiredScopes: [],
     inputSchema: s.object(

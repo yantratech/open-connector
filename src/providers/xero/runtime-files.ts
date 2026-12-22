@@ -1,12 +1,16 @@
-import type { ProviderActionHandlerSubset, ProviderRuntimeHandler, OAuthProviderContext } from "../provider-runtime.ts";
+import type {
+  ProviderActionHandlerSubset,
+  ProviderRuntimeHandler,
+  OAuthProviderContext,
+} from "../provider-executors.ts";
 
 import { optionalScalarString, optionalString, optionalStringArray, recordOrEmpty } from "../../core/cast.ts";
 import { encodePathSegment } from "../../core/request.ts";
+import { readTransitFileInput } from "../provider-files.ts";
 import {
   providerInputError,
   providerResponseError,
   ProviderRequestError,
-  readTransitFileInput,
   requiredInputString,
 } from "../provider-runtime.ts";
 import { xeroAttachmentEntities } from "./file-types.ts";

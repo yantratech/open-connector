@@ -64,6 +64,7 @@ const aspectRatioSchema = s.stringEnum("The image aspect ratio.", [
 export const geminiActions: ActionDefinition[] = [
   defineProviderAction(service, {
     name: "list_models",
+    operationType: "read",
     description: "List the available Gemini and Veo models.",
     inputSchema: s.actionInput(
       {
@@ -89,6 +90,7 @@ export const geminiActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "generate_content",
+    operationType: "read",
     description: "Generate text or speech audio with Gemini models.",
     inputSchema: s.actionInput(
       {
@@ -96,6 +98,9 @@ export const geminiActions: ActionDefinition[] = [
         prompt: s.nonEmptyString("The text prompt to send to the model."),
         voice_name: s.string("The voice name for speech audio output."),
         stop_sequences: s.stringArray("The sequences that stop generation."),
+        timeout: s.number("The request timeout in seconds, up to 300 seconds. Defaults to 10 seconds.", {
+          maximum: 300,
+        }),
       },
       ["prompt"],
       "The input payload for this action.",
@@ -116,6 +121,7 @@ export const geminiActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "embed_content",
+    operationType: "read",
     description: "Generate Gemini embeddings for text content.",
     inputSchema: s.actionInput(
       {
@@ -138,6 +144,7 @@ export const geminiActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "count_tokens",
+    operationType: "read",
     description: "Count the Gemini token usage for input text.",
     inputSchema: s.actionInput(
       {
@@ -164,12 +171,13 @@ export const geminiActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "generate_image",
+    operationType: "read",
     description: "Generate an image with Gemini and return a transit URL.",
     inputSchema: s.actionInput(
       {
         ...generationInputProperties,
         prompt: s.nonEmptyString("The text prompt describing the image to generate."),
-        timeout: s.number("The request timeout in milliseconds."),
+        timeout: s.number("The request timeout in seconds, up to 300 seconds.", { maximum: 300 }),
         image_size: s.stringEnum("The target image resolution.", ["1K", "2K", "4K"]),
         aspect_ratio: aspectRatioSchema,
       },
@@ -185,6 +193,7 @@ export const geminiActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "generate_videos",
+    operationType: "write",
     description: "Start a Gemini Veo video generation operation.",
     inputSchema: s.actionInput(
       {
@@ -214,6 +223,7 @@ export const geminiActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "get_videos_operation",
+    operationType: "read",
     description: "Fetch the current status for a Gemini Veo operation.",
     inputSchema: s.actionInput(
       {
@@ -238,6 +248,7 @@ export const geminiActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "wait_for_video",
+    operationType: "read",
     description: "Poll a Gemini Veo operation and return the finished video via transit URL.",
     inputSchema: s.actionInput(
       {

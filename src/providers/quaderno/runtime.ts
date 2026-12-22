@@ -1,17 +1,13 @@
 import type { CredentialValidationResult, ProviderExecutors } from "../../core/types.ts";
 import type { ExecutionContext } from "../../core/types.ts";
-import type { ProviderActionHandlers, ProviderRuntimeHandler } from "../provider-runtime.ts";
+import type { ProviderActionHandlers, ProviderRuntimeHandler } from "../provider-executors.ts";
 
 import { requiredString } from "../../core/cast.ts";
-import {
-  defineProviderExecutors,
-  mapProviderActionSources,
-  providerUserAgent,
-  ProviderRequestError,
-  requireApiKeyCredential,
-} from "../provider-runtime.ts";
+import { requireApiKeyCredential } from "../provider-credentials.ts";
+import { defineProviderExecutors, mapProviderActionSources } from "../provider-executors.ts";
+import { providerUserAgent, ProviderRequestError } from "../provider-runtime.ts";
 
-export const quadernoAuthorizationBaseUrl = "https://quadernoapp.com/api";
+const quadernoAuthorizationBaseUrl = "https://quadernoapp.com/api";
 
 interface QuadernoRuntimeContext {
   apiKey: string;
@@ -37,7 +33,7 @@ interface QuadernoAccountInfo {
   raw: Record<string, unknown>;
 }
 
-export const quadernoActionHandlers: ProviderActionHandlers<"quaderno", QuadernoHandler> = {
+const quadernoActionHandlers: ProviderActionHandlers<"quaderno", QuadernoHandler> = {
   get_account: async (input, fetcher) => ({
     account: await fetchQuadernoAccount(input.apiKey, fetcher),
   }),
@@ -128,7 +124,6 @@ export async function validateQuadernoCredential(
     profile: {
       accountId: `quaderno:${account.accountSubdomain}`,
       displayName: account.email ?? account.name ?? account.accountSubdomain,
-      grantedScopes: [],
     },
     metadata: {
       accountUrl: account.accountUrl,
@@ -163,7 +158,7 @@ export const executors: ProviderExecutors = defineProviderExecutors<QuadernoRunt
   },
 });
 
-export function buildQuadernoAuthorizationHeader(apiKey: string): string {
+function buildQuadernoAuthorizationHeader(apiKey: string): string {
   return `Basic ${Buffer.from(`${apiKey}:x`, "utf8").toString("base64")}`;
 }
 
@@ -226,8 +221,8 @@ async function requestQuaderno(
 
 function buildHeaders(apiKey: string, hasBody = false) {
   return {
-    accept: "application/json",
-    authorization: buildQuadernoAuthorizationHeader(apiKey),
+    "accept": "application/json",
+    "authorization": buildQuadernoAuthorizationHeader(apiKey),
     "user-agent": providerUserAgent,
     ...(hasBody ? { "content-type": "application/json" } : {}),
   };

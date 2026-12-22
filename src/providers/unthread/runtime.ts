@@ -9,7 +9,7 @@ interface ApiKeyProviderActionInput {
   input: Record<string, unknown>;
 }
 
-export const unthreadApiBaseUrl = "https://api.unthread.io/api";
+const unthreadApiBaseUrl = "https://api.unthread.io/api";
 
 interface UnthreadActionInput extends ApiKeyProviderActionInput {
   actionName: string;
@@ -128,7 +128,7 @@ async function requestUnthread(options: UnthreadRequestOptions): Promise<unknown
     const response = await options.fetcher(`${unthreadApiBaseUrl}${options.path}`, {
       method: options.method,
       headers: {
-        accept: "application/json",
+        "accept": "application/json",
         "content-type": "application/json",
         "user-agent": providerUserAgent,
         "X-Api-Key": options.apiKey,

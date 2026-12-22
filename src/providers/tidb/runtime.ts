@@ -1,5 +1,5 @@
 import type { CredentialValidationResult } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
 
 import { createHash, randomBytes } from "node:crypto";
 import {
@@ -15,8 +15,8 @@ const tidbApiBaseUrlByFamily = {
   iam: "https://iam.tidbapi.com/v1beta1",
 } as const;
 
-export type TiDBApiFamily = keyof Omit<typeof tidbApiBaseUrlByFamily, "iam">;
-export type TiDBProxyFamily = TiDBApiFamily | "iam";
+type TiDBApiFamily = keyof Omit<typeof tidbApiBaseUrlByFamily, "iam">;
+type TiDBProxyFamily = TiDBApiFamily | "iam";
 
 type TiDBCredentialContext = {
   publicKey: string;
@@ -44,7 +44,7 @@ type TiDBRequestInput = {
   phase: "validate" | "execute";
 };
 
-export interface TiDBProxyRequestInput {
+interface TiDBProxyRequestInput {
   family: TiDBProxyFamily;
   path: string;
   method: string;
@@ -584,7 +584,7 @@ function buildTiDBUrl(input: TiDBRequestInput) {
 
 function buildTiDBHeaders() {
   return {
-    accept: "application/json",
+    "accept": "application/json",
     "user-agent": providerUserAgent,
   };
 }

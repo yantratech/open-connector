@@ -2,15 +2,22 @@ import type { OAuth2AuthDefinition } from "../core/types.ts";
 import type { OAuthClientConfig } from "./oauth-client-config-service.ts";
 
 import { optionalRecord, optionalString, requiredString } from "../core/cast.ts";
-import { readBoundedResponseBytes } from "../core/request.ts";
+import { assertPublicHttpUrl, readBoundedResponseBytes } from "../core/request.ts";
 import {
+  basicAuthorizationHeader,
   createProviderTimeout,
   isAbortLikeError,
   providerFetch,
+  ProviderDispatchRequestError,
   providerUserAgent,
 } from "../providers/provider-runtime.ts";
 
 const oauthTokenResponseMaxBytes = 1024 * 1024;
+/**
+ * A revocation is best effort and runs inside a disconnect the user is waiting
+ * on, so it gets a short deadline rather than the provider request default.
+ */
+const oauthRevocationTimeoutMs = 5_000;
 /** Longest `expires_in` we accept; anything larger overflows the ECMAScript `Date` range. */
 const maxExpiresInSeconds = 100 * 365 * 24 * 60 * 60;
 
@@ -22,33 +29,63 @@ export interface OAuthTokenResult {
   refreshToken?: string;
   tokenType: string;
   expiresAt?: string;
+  /** Provider-owned secret state that must follow token rotation. */
+  providerSecret?: Record<string, unknown>;
   metadata: Record<string, unknown>;
 }
 
 export interface OAuthCodeExchangeInput {
   code: string;
+  /** Verifier belonging to the claimed authorization state. */
+  codeVerifier?: string;
+  /** State already claimed by the shared OAuth lifecycle. */
+  state?: string;
+  /** Original query string, preserving duplicate parameters for signature verification. */
+  callbackQuery?: string;
+  /** Provider callback parameters other than code and state. */
+  callbackParameters?: Record<string, string>;
   clientConfig: OAuthClientConfig;
   redirectUri: string;
   tokenUrl: string;
   fetcher: typeof fetch;
   signal?: AbortSignal;
-  createError(message: string): Error;
+  createError: OAuthTokenErrorFactory;
 }
 
 export interface OAuthAccessTokenRefreshInput {
   refreshToken: string;
   clientConfig: OAuthClientConfig;
+  /** Metadata stored with the existing connection. */
+  metadata: Record<string, unknown>;
+  /** Provider-owned secret state stored with the existing connection. */
+  providerSecret?: Record<string, unknown>;
   fetcher: typeof fetch;
-  createError(message: string): Error;
+  createError: OAuthTokenErrorFactory;
+}
+
+export interface OAuthTokenRevokeInput {
+  accessToken: string;
+  refreshToken?: string;
+  providerMetadata?: Record<string, unknown>;
+  clientConfig: OAuthClientConfig;
+  fetcher: typeof fetch;
+  createError: OAuthTokenErrorFactory;
 }
 
 /** Provider-local overrides for token protocols that do not follow the standard OAuth request shape. */
 export interface ProviderOAuthRuntime {
+  buildAuthorizationUrl?(input: {
+    authorizationUrl: URL;
+    clientConfig: OAuthClientConfig;
+    now: Date;
+  }): string | Promise<string>;
   exchangeCode?(input: OAuthCodeExchangeInput): Promise<OAuthTokenResult>;
   refreshAccessToken?(input: OAuthAccessTokenRefreshInput): Promise<OAuthTokenResult>;
+  /** Revoke the supplied credential; the provider determines the upstream scope of revocation. */
+  revokeAccessToken?(input: OAuthTokenRevokeInput): Promise<void>;
 }
 
-export interface OAuthTokenRequestOptions {
+interface OAuthTokenRequestOptions {
   clientId: string;
   clientSecret: string;
   responseEnvelope?: OAuth2AuthDefinition["tokenResponseEnvelope"];
@@ -86,7 +123,156 @@ interface TokenRequest extends OAuthTokenRequestOptions {
   createError: OAuthTokenErrorFactory;
 }
 
-export type OAuthTokenErrorFactory = (message: string) => Error;
+export interface OAuthTokenFailure {
+  status: number;
+  errorCode?: string;
+}
+
+export type OAuthTokenErrorFactory = (message: string, failure?: OAuthTokenFailure) => Error;
+
+interface TokenRevocationOptions {
+  revocationUrl: string | URL;
+  signal?: AbortSignal;
+  fetcher?: typeof fetch;
+  createError: OAuthTokenErrorFactory;
+  /** Interpret a provider-specific success or already-revoked response. */
+  isRevoked?: (response: Response) => boolean | Promise<boolean>;
+}
+
+interface StandardTokenRevocationRequest extends TokenRevocationOptions {
+  token: string;
+  tokenTypeHint: "access_token" | "refresh_token";
+  clientId?: string;
+  clientSecret?: string;
+  tokenRequestFields?: OAuth2AuthDefinition["tokenRequestFields"];
+  tokenEndpointAuthMethod: "client_secret_basic" | "client_secret_post" | "none";
+}
+
+interface TokenRevocationHttpRequest {
+  method?: "POST" | "DELETE";
+  headers?: HeadersInit;
+  body?: string | URLSearchParams;
+}
+
+interface ProviderTokenRevocationRequest extends TokenRevocationOptions {
+  /** Wire protocol for endpoints that do not accept the standard RFC 7009 request. */
+  request: TokenRevocationHttpRequest;
+}
+
+type TokenRevocationRequest = StandardTokenRevocationRequest | ProviderTokenRevocationRequest;
+
+/** Revoke using RFC 7009 or a provider's protocol, with one guarded transport and deadline. */
+export async function requestTokenRevocation(input: TokenRevocationRequest): Promise<void> {
+  const url = assertPublicHttpUrl(String(input.revocationUrl), {
+    fieldName: "OAuth revocation URL",
+    createError: input.createError,
+  });
+  if (url.protocol !== "https:") {
+    throw input.createError("OAuth revocation URL must use https.");
+  }
+  const request = "request" in input ? input.request : createRevocationRequest(input);
+  const timeout = createProviderTimeout(input.signal, oauthRevocationTimeoutMs);
+  let response: Response | undefined;
+  try {
+    try {
+      response = await (input.fetcher ?? providerFetch)(input.revocationUrl, {
+        method: request.method ?? "POST",
+        headers: request.headers,
+        body: request.body,
+        signal: timeout.signal,
+        redirect: "manual",
+      });
+    } catch (error) {
+      if (input.signal?.aborted) throw input.createError("OAuth token revocation was cancelled.");
+      if (timeout.didTimeout() || isAbortLikeError(error)) {
+        throw input.createError("OAuth token revocation timed out.");
+      }
+      // Network errors may echo the token or client secret supplied in the request.
+      throw input.createError("OAuth token revocation request failed");
+    }
+    let revoked: boolean;
+    try {
+      // Redirects must not be accepted even by a provider-specific success predicate.
+      const redirected = 300 <= response.status && response.status < 400;
+      revoked = !redirected && (input.isRevoked ? await input.isRevoked(response) : response.ok);
+    } catch {
+      throw input.createError("OAuth token revocation response could not be read.");
+    }
+    if (revoked) return;
+
+    let code: string | undefined;
+    if (!("request" in input) && !response.bodyUsed) {
+      try {
+        const bytes = await readBoundedResponseBytes(response, {
+          maxBytes: oauthTokenResponseMaxBytes,
+          fieldName: "OAuth revocation response",
+          signal: timeout.signal,
+          createError: (message) => new OAuthTokenResponseSizeError(message),
+        });
+        code = optionalString(decodeTokenPayload(bytes).error);
+      } catch {
+        code = undefined;
+      }
+    }
+    throw input.createError(`OAuth token revocation failed (HTTP ${response.status}${code ? `, ${code}` : ""}).`);
+  } finally {
+    if (response && !response.bodyUsed) await response.body?.cancel().catch(() => undefined);
+    timeout.cleanup();
+  }
+}
+
+function createRevocationRequest(input: StandardTokenRevocationRequest): TokenRevocationHttpRequest {
+  const fields: Record<string, string> = { token: input.token, token_type_hint: input.tokenTypeHint };
+  const headers: Record<string, string> = {
+    "accept": "application/json",
+    "content-type": "application/x-www-form-urlencoded",
+    "user-agent": providerUserAgent,
+  };
+  if (input.clientId) {
+    if (input.tokenEndpointAuthMethod === "client_secret_basic") {
+      // The header carries the client's identity; the body does not repeat it.
+      headers.authorization = basicAuthorizationHeader(
+        `${encodeOAuthBasicCredential(input.clientId)}:${encodeOAuthBasicCredential(input.clientSecret ?? "")}`,
+      );
+    } else {
+      const clientIdField = input.tokenRequestFields?.clientId;
+      if (clientIdField !== false) {
+        fields[clientIdField ?? "client_id"] = input.clientId;
+      }
+      if (input.tokenEndpointAuthMethod === "client_secret_post" && input.clientSecret) {
+        const clientSecretField = input.tokenRequestFields?.clientSecret;
+        if (clientSecretField !== false) {
+          fields[clientSecretField ?? "client_secret"] = input.clientSecret;
+        }
+      }
+    }
+  }
+
+  return { method: "POST", headers, body: new URLSearchParams(fields) };
+}
+
+/** Prefer the refresh token so the credential cannot mint another access token after revocation. */
+export function selectOAuthRevocationToken(
+  input: Pick<OAuthTokenRevokeInput, "accessToken" | "refreshToken">,
+): { token: string; token_type_hint: string } | undefined {
+  if (input.refreshToken?.trim()) return { token: input.refreshToken, token_type_hint: "refresh_token" };
+  if (input.accessToken?.trim()) return { token: input.accessToken, token_type_hint: "access_token" };
+}
+
+/** Read provider revocation evidence within the same byte budget as other OAuth responses. */
+export async function readOAuthRevocationPayload(response: Response): Promise<Record<string, unknown> | undefined> {
+  const bytes = await readBoundedResponseBytes(response, {
+    maxBytes: oauthTokenResponseMaxBytes,
+    fieldName: "OAuth revocation response",
+    createError: (message) => new OAuthTokenResponseSizeError(message),
+  });
+  try {
+    return optionalRecord(JSON.parse(new TextDecoder().decode(bytes)));
+  } catch (error) {
+    if (error instanceof SyntaxError) return undefined;
+    throw error;
+  }
+}
 
 export async function requestAuthorizationCodeToken(input: AuthorizationCodeTokenRequest): Promise<OAuthTokenResult> {
   return requestToken({
@@ -109,15 +295,15 @@ async function requestToken(input: TokenRequest): Promise<OAuthTokenResult> {
     fields[clientIdField ?? "client_id"] = input.clientId;
   }
   const headers: Record<string, string> = {
-    accept: "application/json",
+    "accept": "application/json",
     "user-agent": providerUserAgent,
   };
   let body: BodyInit;
 
   if (input.tokenEndpointAuthMethod === "client_secret_basic") {
-    headers.authorization = `Basic ${Buffer.from(
+    headers.authorization = basicAuthorizationHeader(
       `${encodeOAuthBasicCredential(input.clientId)}:${encodeOAuthBasicCredential(input.clientSecret)}`,
-    ).toString("base64")}`;
+    );
   } else if (input.tokenEndpointAuthMethod === "client_secret_post") {
     const clientSecretField = input.tokenRequestFields?.clientSecret;
     if (clientSecretField !== false) {
@@ -154,6 +340,7 @@ async function requestToken(input: TokenRequest): Promise<OAuthTokenResult> {
     });
   } catch (error) {
     timeout.cleanup();
+    if (error instanceof ProviderDispatchRequestError) throw error;
     if (input.signal?.aborted) {
       throw input.createError("OAuth token request was cancelled.");
     }
@@ -168,7 +355,7 @@ async function requestToken(input: TokenRequest): Promise<OAuthTokenResult> {
     const bytes = await readTokenResponseBytes(response, input.createError);
     const rawPayload = decodeTokenPayload(bytes);
     const payload = unwrapTokenPayload(rawPayload, input.responseEnvelope);
-    if (!response.ok || !isEnvelopeSuccess(rawPayload, input.responseEnvelope)) {
+    if (!response.ok || optionalString(payload.error) || !isEnvelopeSuccess(rawPayload, input.responseEnvelope)) {
       const providerMessage = readTokenErrorMessage(rawPayload, payload, input.responseEnvelope);
       const bodyDescription = bytes.byteLength === 0 ? "empty body" : "unrecognized response body";
       throw input.createError(
@@ -177,11 +364,12 @@ async function requestToken(input: TokenRequest): Promise<OAuthTokenResult> {
           // arbitrary response bytes out of the public error while distinguishing
           // an empty body from a non-conforming one.
           `OAuth token request failed (HTTP ${response.status}, ${bodyDescription}).`,
+        { status: response.status, errorCode: optionalString(payload.error) ?? optionalString(rawPayload.error) },
       );
     }
 
     const accessToken = requiredString(payload.access_token ?? payload.token, "access_token", input.createError);
-    const tokenType = optionalString(payload.token_type) ?? "Bearer";
+    const tokenType = canonicalTokenType(optionalString(payload.token_type));
     return {
       accessToken,
       tokenType,
@@ -251,7 +439,7 @@ function decodeTokenPayload(bytes: Uint8Array): Record<string, unknown> {
  * platform `cause.code` (`ENOTFOUND`, `ECONNREFUSED`, `CERT_HAS_EXPIRED`, ...),
  * which is usually the part that identifies the failure.
  */
-function describeCause(error: unknown): string {
+export function describeCause(error: unknown): string {
   if (!(error instanceof Error)) {
     return String(error);
   }
@@ -263,6 +451,13 @@ function describeCause(error: unknown): string {
   return `${prefix}${error.message}${suffix}`;
 }
 
+function canonicalTokenType(value: string | undefined): string {
+  if (value === undefined || value.toLowerCase() === "bearer") {
+    return "Bearer";
+  }
+  return value;
+}
+
 function createTokenMetadata(payload: Record<string, unknown>): Record<string, unknown> {
   const metadata: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(payload)) {
@@ -271,7 +466,6 @@ function createTokenMetadata(payload: Record<string, unknown>): Record<string, u
     }
   }
   metadata.rawTokenType = payload.token_type;
-  metadata.scope = payload.scope;
   return metadata;
 }
 

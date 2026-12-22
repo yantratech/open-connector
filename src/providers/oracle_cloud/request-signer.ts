@@ -6,14 +6,14 @@ import { ProviderRequestError } from "../provider-runtime.ts";
 
 const bodySigningMethods = new Set(["POST", "PUT", "PATCH"]);
 
-export interface OracleApiSigningIdentity {
+interface OracleApiSigningIdentity {
   tenancyId: string;
   userId: string;
   fingerprint: string;
   privateKey: KeyObject;
 }
 
-export interface OracleApiSigningInput {
+interface OracleApiSigningInput {
   method: string;
   url: URL;
   body?: string;
@@ -44,8 +44,8 @@ export function parseOracleApiPrivateKey(pem: string, passphrase?: string): KeyO
 export function signOracleApiRequest(identity: OracleApiSigningIdentity, input: OracleApiSigningInput): Headers {
   const method = input.method.toUpperCase();
   const headers = new Headers({
-    accept: "application/json",
-    host: input.url.host,
+    "accept": "application/json",
+    "host": input.url.host,
     "x-date": (input.now ?? new Date()).toUTCString(),
   });
   const signedHeaderNames = ["(request-target)", "host", "x-date"];
@@ -77,7 +77,7 @@ export function signOracleApiRequest(identity: OracleApiSigningIdentity, input: 
   return headers;
 }
 
-export function buildOracleApiSigningString(
+function buildOracleApiSigningString(
   method: string,
   url: URL,
   headers: Headers,

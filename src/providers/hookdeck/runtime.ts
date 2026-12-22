@@ -1,13 +1,13 @@
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
-import type { ApiKeyProviderContext } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
+import type { ApiKeyProviderContext } from "../provider-executors.ts";
 
 import { compactObject, optionalBoolean, optionalRecord, optionalString } from "../../core/cast.ts";
 import { createProviderTimeout, ProviderRequestError, providerUserAgent } from "../provider-runtime.ts";
 
 export const hookdeckApiBaseUrl = "https://api.hookdeck.com";
-export const hookdeckApiVersion = "2025-07-01";
+const hookdeckApiVersion = "2025-07-01";
 export const hookdeckApiPrefix: string = `/${hookdeckApiVersion}`;
-export const hookdeckValidationPath = "/sources";
+const hookdeckValidationPath = "/sources";
 
 type HookdeckActionContext = ApiKeyProviderContext;
 type HookdeckActionHandler = (input: Record<string, unknown>, context: HookdeckActionContext) => Promise<unknown>;
@@ -130,7 +130,6 @@ export async function validateHookdeckCredential(
   options: { fetcher: typeof fetch; signal?: AbortSignal },
 ): Promise<{
   profile: { accountId: string; displayName: string };
-  grantedScopes: string[];
   metadata: Record<string, unknown>;
 }> {
   const payload = await hookdeckGetJson(
@@ -152,7 +151,6 @@ export async function validateHookdeckCredential(
       accountId: optionalString(firstSource?.id) ?? "api_key",
       displayName: firstSource ? `Hookdeck: ${String(firstSource.name)}` : "Hookdeck API Key",
     },
-    grantedScopes: [],
     metadata: compactObject({
       apiBaseUrl: `${hookdeckApiBaseUrl}${hookdeckApiPrefix}`,
       apiVersion: hookdeckApiVersion,

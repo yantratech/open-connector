@@ -6,6 +6,7 @@ import { defineProviderAction } from "../../core/provider-definition.ts";
 export const xeroAssetActions: ActionDefinition[] = [
   {
     name: "list_assets",
+    operationType: "read" as const,
     description: "List fixed assets by status, with bounded pagination.",
     requiredScopes: ["assets.read"],
     inputSchema: s.object(
@@ -26,6 +27,7 @@ export const xeroAssetActions: ActionDefinition[] = [
   },
   {
     name: "list_asset_types",
+    operationType: "read" as const,
     description: "List asset types with their depreciation defaults.",
     requiredScopes: ["assets.read"],
     inputSchema: s.object({ tenant_id: s.uuid("The connected organisation ID.") }, { required: [] }),
@@ -33,6 +35,7 @@ export const xeroAssetActions: ActionDefinition[] = [
   },
   {
     name: "get_asset",
+    operationType: "read" as const,
     description: "Read one fixed asset.",
     requiredScopes: ["assets.read"],
     inputSchema: s.object(
@@ -45,6 +48,7 @@ export const xeroAssetActions: ActionDefinition[] = [
   },
   {
     name: "get_asset_settings",
+    operationType: "read" as const,
     description: "Read the organisation's fixed asset settings.",
     requiredScopes: ["assets.read"],
     inputSchema: s.object({ tenant_id: s.uuid("The connected organisation ID.") }, { required: [] }),
@@ -54,6 +58,7 @@ export const xeroAssetActions: ActionDefinition[] = [
   },
   {
     name: "create_asset",
+    operationType: "write" as const,
     description:
       "Create an asset using its selected asset type's book depreciation settings. The type is resolved before the write.",
     requiredScopes: ["assets", "assets.read"],
@@ -78,6 +83,7 @@ export const xeroAssetActions: ActionDefinition[] = [
   },
   {
     name: "create_asset_type",
+    operationType: "write" as const,
     description:
       "Create an asset type with explicit accounts and depreciation settings. Rate values are passed through in Xero's native representation.",
     requiredScopes: ["assets"],

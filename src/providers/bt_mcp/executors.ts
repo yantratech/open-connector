@@ -4,16 +4,18 @@ import type {
   ExecutionContext,
   ProviderExecutors,
 } from "../../core/types.ts";
-import type { ProviderActionHandlers, ProviderRuntimeHandler } from "../provider-runtime.ts";
+import type { ProviderActionHandlers, ProviderRuntimeHandler } from "../provider-executors.ts";
 import type { BtMcpContext } from "./runtime.ts";
 
 import { isPrivateNetworkAccessAllowed } from "../../core/request.ts";
-import { createProviderFetch, defineProviderExecutors, requireCustomCredential } from "../provider-runtime.ts";
+import { requireCustomCredential } from "../provider-credentials.ts";
+import { defineProviderExecutors } from "../provider-executors.ts";
+import { createProviderFetch } from "../provider-runtime.ts";
 import { callBtMcpTool, createBtMcpContext, listBtMcpTools, validateBtMcpCredential } from "./runtime.ts";
 
 const service = "bt_mcp";
 
-export const btMcpActionHandlers: ProviderActionHandlers<"bt_mcp", ProviderRuntimeHandler<BtMcpContext>> = {
+const btMcpActionHandlers: ProviderActionHandlers<"bt_mcp", ProviderRuntimeHandler<BtMcpContext>> = {
   async list_tools(_input, context) {
     return { tools: await listBtMcpTools(context) };
   },

@@ -1,6 +1,9 @@
-import type { CredentialValidators, ProviderExecutors } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
-import type { OAuthProviderContext } from "../provider-runtime.ts";
+import type { CredentialValidators, ProviderExecutors, ProviderProxyExecutor } from "../../core/types.ts";
+import type { ProviderOAuthRuntime } from "../../oauth/oauth-token.ts";
+import type { IntegrationDefinition } from "../../triggers/common/integration.ts";
+import type { PollDefinition } from "../../triggers/common/poll.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
+import type { OAuthProviderContext } from "../provider-executors.ts";
 
 import {
   compactObject,
@@ -10,11 +13,15 @@ import {
   pickOptionalString,
   requiredRecord,
 } from "../../core/cast.ts";
+import { revokeAccessToken } from "../gmail/shared/revocation.ts";
 import {
-  combineProviderActionHandlers,
-  defineOAuthProviderExecutors,
-  ProviderRequestError,
-} from "../provider-runtime.ts";
+  defineGoogleProviderExecutors,
+  googleBearerProxyAuth,
+  googleServiceAccountValidator,
+} from "../googledrive/runtime-auth.ts";
+import { combineProviderActionHandlers } from "../provider-executors.ts";
+import { defineProviderProxy } from "../provider-proxy.ts";
+import { ProviderRequestError } from "../provider-runtime.ts";
 import { googlecalendarEventActionHandlers } from "./runtime-events.ts";
 import {
   googlecalendarApiBaseUrl,
@@ -24,6 +31,8 @@ import {
   resolveRuleId,
   resolveSettingId,
 } from "./runtime-shared.ts";
+import { googlecalendarOAuthScopes } from "./scopes.ts";
+import { googleCalendarEventChanged } from "./trigger-on-event-changed.ts";
 
 type GooglecalendarRuntimeDeps = OAuthProviderContext;
 
@@ -78,7 +87,7 @@ const calendarListEntryWritableKeys = [
 ] as const;
 const aclRuleWritableKeys = ["scope", "role"] as const;
 
-export const googlecalendarActionHandlers: ProviderActionHandlers<"googlecalendar", GooglecalendarActionHandler> =
+const googlecalendarActionHandlers: ProviderActionHandlers<"googlecalendar", GooglecalendarActionHandler> =
   combineProviderActionHandlers<"googlecalendar", GooglecalendarActionHandler>(
     "googlecalendar",
     {
@@ -155,10 +164,20 @@ export const googlecalendarActionHandlers: ProviderActionHandlers<"googlecalenda
     googlecalendarEventActionHandlers,
   );
 
-export const executors: ProviderExecutors = defineOAuthProviderExecutors(
+export const executors: ProviderExecutors = defineGoogleProviderExecutors(
   "googlecalendar",
   googlecalendarActionHandlers,
+  {
+    scopes: googlecalendarOAuthScopes,
+  },
 );
+
+export const proxy: ProviderProxyExecutor = defineProviderProxy({
+  service: "googlecalendar",
+  baseUrl: googlecalendarApiBaseUrl,
+  auth: googleBearerProxyAuth(googlecalendarOAuthScopes),
+  skipDnsValidation: true,
+});
 
 export const credentialValidators: CredentialValidators = {
   async oauth2(input, { fetcher, signal }) {
@@ -182,6 +201,7 @@ export const credentialValidators: CredentialValidators = {
       },
     };
   },
+  customCredential: googleServiceAccountValidator("googlecalendar", googlecalendarOAuthScopes),
 };
 
 async function listCalendars(input: Record<string, unknown>, { accessToken, fetcher }: GooglecalendarRuntimeDeps) {
@@ -722,3 +742,7 @@ function asRecord<T>(value: unknown) {
 
   return value as Record<string, T | undefined>;
 }
+
+export const triggers: readonly (IntegrationDefinition | PollDefinition)[] = [googleCalendarEventChanged];
+
+export const oauth: ProviderOAuthRuntime = { revokeAccessToken };
