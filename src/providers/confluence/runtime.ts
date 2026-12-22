@@ -1,5 +1,5 @@
 import type { CredentialValidationResult } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
 
 import { Buffer } from "node:buffer";
 import {
@@ -17,22 +17,23 @@ import {
   ProviderRequestError,
   providerUserAgent,
   requiredInputString,
+  providerResponseError,
+  defaultProviderRequestTimeoutMs,
 } from "../provider-runtime.ts";
 
-export const confluenceValidationPath = "/spaces";
-export const confluenceDefaultTimeoutMs = 30_000;
+const confluenceValidationPath = "/spaces";
 const defaultLimit = 25;
 const atlassianApiOrigin = "https://api.atlassian.com";
 
-export type ConfluencePhase = "validate" | "execute";
+type ConfluencePhase = "validate" | "execute";
 
-export interface ConfluenceBasicAuth {
+interface ConfluenceBasicAuth {
   type: "basic";
   email?: unknown;
   apiToken: string;
 }
 
-export interface ConfluenceOAuthAuth {
+interface ConfluenceOAuthAuth {
   type: "oauth2";
   accessToken: string;
   tokenType: string;
@@ -48,12 +49,12 @@ export interface ConfluenceContext {
   signal?: AbortSignal;
 }
 
-export interface ConfluenceApiBaseUrls {
+interface ConfluenceApiBaseUrls {
   baseUrl: string;
   restApiBaseUrl: string;
 }
 
-export interface ConfluenceRequestInput extends ConfluenceContext {
+interface ConfluenceRequestInput extends ConfluenceContext {
   method: "GET" | "POST" | "PUT";
   path: string;
   phase: ConfluencePhase;
@@ -181,9 +182,7 @@ export async function validateConfluenceCredential(
     profile: {
       accountId: `confluence:${host}:${email}`,
       displayName: `${email} (${host})`,
-      grantedScopes: [],
     },
-    grantedScopes: [],
     metadata: compactObject({
       siteUrl,
       baseUrl,
@@ -269,7 +268,7 @@ export async function requestConfluenceJson(input: ConfluenceRequestInput): Prom
     }
   }
 
-  const timeout = createProviderTimeout(input.signal, confluenceDefaultTimeoutMs);
+  const timeout = createProviderTimeout(input.signal);
   let response: Response;
   let payload: unknown;
   try {
@@ -284,7 +283,7 @@ export async function requestConfluenceJson(input: ConfluenceRequestInput): Prom
     if (timeout.didTimeout() || isAbortLikeError(error)) {
       throw new ProviderRequestError(
         504,
-        `Confluence request timed out after ${Math.ceil(confluenceDefaultTimeoutMs / 1000)} seconds`,
+        `Confluence request timed out after ${Math.ceil(defaultProviderRequestTimeoutMs / 1000)} seconds`,
       );
     }
     if (error instanceof ProviderRequestError) {
@@ -311,8 +310,8 @@ function confluenceHeaders(input: ConfluenceRequestInput): Record<string, string
       ? `${input.auth.tokenType} ${input.auth.accessToken}`
       : `Basic ${Buffer.from(`${resolveConfluenceEmail(input.auth)}:${input.auth.apiToken}`).toString("base64")}`;
   const headers: Record<string, string> = {
-    Authorization: authorization,
-    Accept: "application/json",
+    "Authorization": authorization,
+    "Accept": "application/json",
     "User-Agent": providerUserAgent,
   };
   if (input.body !== undefined) {
@@ -341,13 +340,13 @@ function createConfluenceError(
 ): ProviderRequestError {
   const message = extractConfluenceErrorMessage(payload) ?? response.statusText ?? "Confluence request failed";
   if (phase === "validate" && (response.status === 401 || response.status === 403)) {
-    return new ProviderRequestError(400, message);
+    return providerInputError(message);
   }
   if (notFoundAsInvalidInput && response.status === 404) {
     return new ProviderRequestError(404, message);
   }
   if (response.status === 400) {
-    return new ProviderRequestError(400, message);
+    return providerInputError(message);
   }
   return new ProviderRequestError(response.status || 502, message, payload);
 }
@@ -485,7 +484,7 @@ function buildOptionalPageBody(input: Record<string, unknown>): Record<string, u
 function requireObject(value: unknown, message: string): Record<string, unknown> {
   const object = optionalRecord(value);
   if (!object) {
-    throw new ProviderRequestError(502, message);
+    throw providerResponseError(message);
   }
   return object;
 }

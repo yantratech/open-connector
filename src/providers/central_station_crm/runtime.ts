@@ -1,10 +1,10 @@
 import type { CredentialValidationResult } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
 
 import { compactObject, optionalInteger, optionalRecord, optionalString } from "../../core/cast.ts";
 import { ProviderRequestError, providerUserAgent, runProviderRequest } from "../provider-runtime.ts";
 
-export const centralStationCrmCredentialHelpUrl = "https://centralstationcrm.com/api-basics";
+const centralStationCrmCredentialHelpUrl = "https://centralstationcrm.com/api-basics";
 
 const centralStationCrmHostSuffix = ".centralstationcrm.net";
 const centralStationCrmApiPath = "/api";
@@ -265,7 +265,6 @@ export async function validateCentralStationCrmCredential(
         userId === undefined ? `central_station_crm:${subdomain}` : `central_station_crm:${subdomain}:user:${userId}`,
       displayName: buildAccountLabel(user, subdomain),
     },
-    grantedScopes: [],
     metadata: compactObject({
       subdomain,
       apiBaseUrl,
@@ -278,7 +277,7 @@ export async function validateCentralStationCrmCredential(
   };
 }
 
-export function buildCentralStationCrmApiBaseUrl(account: unknown): string {
+function buildCentralStationCrmApiBaseUrl(account: unknown): string {
   const subdomain = readCentralStationCrmSubdomain(account);
   return `https://${subdomain}${centralStationCrmHostSuffix}${centralStationCrmApiPath}`;
 }
@@ -417,7 +416,7 @@ function buildCentralStationCrmUrl(apiBaseUrl: string, path: string, query: Reco
 
 function buildCentralStationCrmHeaders(apiKey: string, hasBody: boolean) {
   return compactObject<Record<string, string | undefined>>({
-    accept: "application/json",
+    "accept": "application/json",
     "content-type": hasBody ? "application/json" : undefined,
     "user-agent": providerUserAgent,
     "x-apikey": apiKey,

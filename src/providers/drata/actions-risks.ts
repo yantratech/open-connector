@@ -49,6 +49,7 @@ const riskFilters = {
 export const drataRiskActions: ActionDefinition[] = [
   {
     name: "create_risk_register",
+    operationType: "write" as const,
     description: "Create a risk register.",
     inputSchema: s.object(
       "The new register.",
@@ -59,6 +60,7 @@ export const drataRiskActions: ActionDefinition[] = [
   },
   {
     name: "update_risk_register",
+    operationType: "write" as const,
     description: "Change a risk register's name or description.",
     inputSchema: s.object(
       "The register changes.",
@@ -69,6 +71,7 @@ export const drataRiskActions: ActionDefinition[] = [
   },
   {
     name: "list_risks",
+    operationType: "read" as const,
     description:
       "Read risks in a register. Archived risks are excluded unless includeArchived or an explicit status is supplied; unavailable adjusted totals remain null.",
     inputSchema: s.object(
@@ -80,6 +83,7 @@ export const drataRiskActions: ActionDefinition[] = [
   },
   {
     name: "get_risk",
+    operationType: "read" as const,
     description: "Read a risk by numeric or prefixed identifier.",
     inputSchema: s.object(
       "The risk lookup.",
@@ -90,6 +94,7 @@ export const drataRiskActions: ActionDefinition[] = [
   },
   {
     name: "create_risk",
+    operationType: "write" as const,
     description: "Create a risk in a register using Drata's risk fields.",
     inputSchema: s.requiredObject("The risk creation request.", {
       riskRegisterId,
@@ -99,6 +104,7 @@ export const drataRiskActions: ActionDefinition[] = [
   },
   {
     name: "update_risk",
+    operationType: "write" as const,
     description: "Update a risk's details, scoring or treatment plan.",
     inputSchema: s.requiredObject("The risk update.", {
       ...riskProperties,
@@ -126,6 +132,7 @@ export const drataRiskActions: ActionDefinition[] = [
   },
   {
     name: "get_risk_insights",
+    operationType: "read" as const,
     description: "Read aggregate insights for a risk register.",
     inputSchema: s.object(
       "The register insights query.",
@@ -136,6 +143,7 @@ export const drataRiskActions: ActionDefinition[] = [
   },
   {
     name: "create_risk_note",
+    operationType: "write" as const,
     description: "Add a note to a risk.",
     inputSchema: s.requiredObject("The new risk note.", {
       ...riskProperties,
@@ -145,6 +153,7 @@ export const drataRiskActions: ActionDefinition[] = [
   },
   {
     name: "update_risk_note",
+    operationType: "write" as const,
     description: "Replace a risk note's text.",
     inputSchema: s.requiredObject("The risk note changes.", {
       ...riskProperties,
@@ -155,6 +164,7 @@ export const drataRiskActions: ActionDefinition[] = [
   },
   {
     name: "list_risk_notes",
+    operationType: "read" as const,
     description: "Read notes attached to a risk. An empty subcollection alone does not prove the risk exists.",
     inputSchema: s.object(
       "The risk notes query.",

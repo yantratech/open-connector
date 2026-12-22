@@ -1,15 +1,11 @@
 import type { CredentialValidators, ProviderExecutors, ProviderProxyExecutor } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
-import type { ApiKeyProviderContext } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
+import type { ApiKeyProviderContext } from "../provider-executors.ts";
 
 import { looseArray, optionalInteger, optionalRecord, optionalString, requiredString } from "../../core/cast.ts";
-import {
-  defineApiKeyProviderExecutors,
-  defineProviderProxy,
-  providerInputError,
-  ProviderRequestError,
-  providerUserAgent,
-} from "../provider-runtime.ts";
+import { defineApiKeyProviderExecutors } from "../provider-executors.ts";
+import { defineProviderProxy } from "../provider-proxy.ts";
+import { providerInputError, ProviderRequestError, providerUserAgent } from "../provider-runtime.ts";
 
 const service = "perigon";
 const perigonBaseUrl = "https://api.perigon.io";
@@ -171,7 +167,7 @@ const summarizeTrimmedBodyKeys = new Set(["model"]);
 const vectorNewsTrimmedBodyKeys = new Set(["prompt", "pubDateFrom", "pubDateTo"]);
 const vectorWikipediaTrimmedBodyKeys = new Set(["prompt", "wikiRevisionFrom", "wikiRevisionTo"]);
 
-export const perigonActionHandlers: ProviderActionHandlers<"perigon", PerigonActionHandler> = {
+const perigonActionHandlers: ProviderActionHandlers<"perigon", PerigonActionHandler> = {
   async search_articles(input, context) {
     return normalizeListResponse(
       await requestPerigonJson(
@@ -349,7 +345,6 @@ export const credentialValidators: CredentialValidators = {
         accountId: "api_key",
         displayName: "Perigon API Key",
       },
-      grantedScopes: [],
       metadata: {
         validationEndpoint: "/v1/topics/all",
         apiBaseUrl: perigonBaseUrl,
@@ -395,7 +390,7 @@ async function requestPerigonJson(
 
 function perigonHeaders(apiKey: string, includeJsonBody: boolean): Record<string, string> {
   const headers: Record<string, string> = {
-    accept: "application/json",
+    "accept": "application/json",
     "user-agent": providerUserAgent,
     "x-api-key": apiKey,
   };

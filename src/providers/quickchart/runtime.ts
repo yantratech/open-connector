@@ -1,14 +1,15 @@
 import type { ProviderExecutors } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
 
 import { compactObject } from "../../core/cast.ts";
-import { defineProviderExecutors, providerUserAgent, ProviderRequestError } from "../provider-runtime.ts";
+import { defineProviderExecutors } from "../provider-executors.ts";
+import { providerUserAgent, ProviderRequestError, providerInputError } from "../provider-runtime.ts";
 
 export const quickchartBaseUrl = "https://quickchart.io";
 
 type QuickchartActionHandler = (input: Record<string, unknown>, context: { fetcher: typeof fetch }) => Promise<unknown>;
 
-export const quickchartActionHandlers: ProviderActionHandlers<"quickchart", QuickchartActionHandler> = {
+const quickchartActionHandlers: ProviderActionHandlers<"quickchart", QuickchartActionHandler> = {
   async build_chart_url(input: Record<string, unknown>) {
     return buildChartUrl(input);
   },
@@ -52,13 +53,13 @@ type QuickchartQrInput = {
   format?: string;
 };
 
-export function buildChartUrl(input: Record<string, unknown>): { url: string } {
+function buildChartUrl(input: Record<string, unknown>): { url: string } {
   return {
     url: createChartUrl(input as QuickchartChartInput).toString(),
   };
 }
 
-export async function createChartShortUrl(
+async function createChartShortUrl(
   input: Record<string, unknown>,
   fetcher: typeof fetch,
 ): Promise<{ success: boolean; url: string | null; raw: unknown }> {
@@ -70,7 +71,7 @@ export async function createChartShortUrl(
     response = await fetcher(new URL("/chart/create", quickchartBaseUrl), {
       method: "POST",
       headers: {
-        accept: "application/json",
+        "accept": "application/json",
         "content-type": "application/json",
         "user-agent": providerUserAgent,
       },
@@ -96,7 +97,7 @@ export async function createChartShortUrl(
   };
 }
 
-export function buildQrUrl(input: Record<string, unknown>): { url: string } {
+function buildQrUrl(input: Record<string, unknown>): { url: string } {
   const url = new URL("/qr", quickchartBaseUrl);
   const qrInput = input as QuickchartQrInput;
   url.searchParams.set("text", qrInput.text);
@@ -173,7 +174,7 @@ function createQuickchartError(response: Response, payload: unknown) {
   }
 
   if ([400, 404, 422].includes(response.status)) {
-    return new ProviderRequestError(400, message);
+    return providerInputError(message);
   }
 
   return new ProviderRequestError(response.status >= 500 ? 502 : response.status || 502, message);

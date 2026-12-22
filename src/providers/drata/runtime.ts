@@ -1,9 +1,10 @@
 import type { CredentialValidationResult } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
 import type { DrataActionContext } from "./runtime-request.ts";
 
 import { booleanString, compactObject } from "../../core/cast.ts";
-import { combineProviderActionHandlers, ProviderRequestError } from "../provider-runtime.ts";
+import { combineProviderActionHandlers } from "../provider-executors.ts";
+import { ProviderRequestError } from "../provider-runtime.ts";
 import { drataAuditHandlers } from "./runtime-audits.ts";
 import { drataComplianceHandlers } from "./runtime-compliance.ts";
 import { drataControlHandlers } from "./runtime-controls.ts";
@@ -181,10 +182,10 @@ export const drataActionHandlers: ProviderActionHandlers<"drata", DrataActionHan
     list_evidence_library(input, context) {
       const workspaceId = requireInteger(input.workspaceId, "workspaceId");
       return listRecords(`/workspaces/${workspaceId}/evidence-library`, input, context, {
-        name: asOptionalString(input.name),
+        "name": asOptionalString(input.name),
         "statuses[]": asOptionalStringArray(input.statuses),
-        size: asOptionalIntegerString(input.size) ?? "50",
-        includeTotalCount: booleanString(input.includeTotalCount) ?? "true",
+        "size": asOptionalIntegerString(input.size) ?? "50",
+        "includeTotalCount": booleanString(input.includeTotalCount) ?? "true",
       });
     },
     get_evidence_item(input, context) {
@@ -340,11 +341,11 @@ async function getRecord(
 
 function commonListQuery(input: Record<string, unknown>) {
   return compactObject({
-    cursor: asOptionalString(input.cursor),
-    size: asOptionalIntegerString(input.size),
-    sort: asOptionalString(input.sort),
-    sortDir: asOptionalString(input.sortDir),
-    includeTotalCount: booleanString(input.includeTotalCount),
+    "cursor": asOptionalString(input.cursor),
+    "size": asOptionalIntegerString(input.size),
+    "sort": asOptionalString(input.sort),
+    "sortDir": asOptionalString(input.sortDir),
+    "includeTotalCount": booleanString(input.includeTotalCount),
     "expand[]": asOptionalStringArray(input.expand),
   });
 }

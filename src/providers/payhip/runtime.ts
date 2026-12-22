@@ -1,6 +1,6 @@
 import type { CredentialValidationResult, ProviderExecutors } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
-import type { ApiKeyProviderContext } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
+import type { ApiKeyProviderContext } from "../provider-executors.ts";
 
 import {
   optionalIntegerLike,
@@ -10,8 +10,9 @@ import {
   optionalString,
   requiredString,
 } from "../../core/cast.ts";
+import { defineApiKeyProviderExecutors } from "../provider-executors.ts";
 import {
-  defineApiKeyProviderExecutors,
+  isAbortLikeError,
   providerInputError,
   ProviderRequestError,
   providerResponseError,
@@ -36,7 +37,7 @@ interface PayhipRequestOptions {
   signal?: AbortSignal;
 }
 
-export const payhipActionHandlers: ProviderActionHandlers<"payhip", PayhipActionHandler> = {
+const payhipActionHandlers: ProviderActionHandlers<"payhip", PayhipActionHandler> = {
   create_coupon(input, context) {
     return createCoupon(input, context);
   },
@@ -88,7 +89,6 @@ export async function validatePayhipCredential(
     profile: {
       accountId: "payhip-api-key",
       displayName: "Payhip API Key",
-      grantedScopes: [],
     },
     metadata: {
       apiBaseUrl: payhipApiBaseUrl,
@@ -219,7 +219,7 @@ async function requestPayhipJson(options: PayhipRequestOptions) {
 
   const body = options.form ? new URLSearchParams(stringifyForm(options.form)) : undefined;
   const headers: Record<string, string> = {
-    accept: "application/json",
+    "accept": "application/json",
     "user-agent": providerUserAgent,
   };
   if (options.apiKey) {
@@ -242,7 +242,7 @@ async function requestPayhipJson(options: PayhipRequestOptions) {
     });
   } catch (error) {
     throw new ProviderRequestError(
-      error instanceof Error && error.name === "AbortError" ? 504 : 502,
+      isAbortLikeError(error) ? 504 : 502,
       error instanceof Error ? error.message : "Payhip request failed",
     );
   }

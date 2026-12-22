@@ -1,4 +1,8 @@
-import type { ProviderActionHandlerSubset, ProviderRuntimeHandler, OAuthProviderContext } from "../provider-runtime.ts";
+import type {
+  ProviderActionHandlerSubset,
+  ProviderRuntimeHandler,
+  OAuthProviderContext,
+} from "../provider-executors.ts";
 
 import { optionalScalarString, optionalString, optionalStringArray } from "../../core/cast.ts";
 import { xeroRequest, resolveTenantId, requireXeroGuid, xeroApiBases } from "./runtime-request.ts";

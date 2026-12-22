@@ -1,6 +1,6 @@
 import type { GuardedWebSocketOptions, WebSocketLike } from "../../core/guarded-websocket.ts";
 import type { CredentialValidationResult } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
 import type { IClientOptions, IClientPublishOptions, IClientSubscribeOptions, IPublishPacket, MqttClient } from "mqtt";
 
 import mqtt from "mqtt";
@@ -37,19 +37,19 @@ interface ReceiveResult {
   timedOut: boolean;
 }
 
-export interface MqttConnectionDependencies {
+interface MqttConnectionDependencies {
   connect: (url: string, options: IClientOptions) => MqttClient;
   openWebSocket: (url: string, options: GuardedWebSocketOptions) => Promise<WebSocketLike>;
 }
 
-export interface MqttActionContext extends MqttCredential {
+interface MqttActionContext extends MqttCredential {
   aliyunInstanceId?: string;
   aliyunDeviceAccessKeyId?: string;
   aliyunDeviceAccessKeySecret?: string;
   signal?: AbortSignal;
 }
 
-export interface MqttActionDependencies {
+interface MqttActionDependencies {
   openClient: (credential: MqttCredential, signal?: AbortSignal) => Promise<MqttClient>;
 }
 
@@ -223,7 +223,6 @@ export async function validateMqttCredential(
       accountId: `mqtt:${url.host}${url.pathname}`,
       displayName: url.host,
     },
-    grantedScopes: [],
     metadata: {
       websocketEndpoint: `${url.origin}${url.pathname}`,
       protocolVersion: context.protocolVersion,

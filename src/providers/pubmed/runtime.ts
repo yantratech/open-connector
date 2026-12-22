@@ -1,6 +1,6 @@
 import type { CredentialValidationResult } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
-import type { ProviderRuntimeHandler } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
+import type { ProviderRuntimeHandler } from "../provider-executors.ts";
 import type { PubmedArticle } from "./runtime-xml.ts";
 
 import { createHash } from "node:crypto";
@@ -62,7 +62,7 @@ interface CachedPubmedRequestGate {
 }
 
 /** Serializes E-utility calls and reserves the next provider request slot. */
-export class PubmedRequestGate {
+class PubmedRequestGate {
   private readonly now: () => number;
   private readonly sleep: (delayMs: number, signal?: AbortSignal) => Promise<void>;
   private nextRequestAt = 0;
@@ -134,7 +134,7 @@ export class PubmedRequestGate {
 }
 
 /** Keep per-key NCBI quota gates without retaining raw credentials or growing without bound. */
-export class PubmedRequestGatePool {
+class PubmedRequestGatePool {
   private readonly maximumEntries: number;
   private readonly requestGates = new Map<string, CachedPubmedRequestGate>();
   private readonly overflowEntry: CachedPubmedRequestGate = {
@@ -198,7 +198,7 @@ export class PubmedRequestGatePool {
   }
 }
 
-const pubmedApiBaseUrl = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/";
+export const pubmedApiBaseUrl = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/";
 const citationMatcherUrl = "https://pubmed.ncbi.nlm.nih.gov/api/citmatch/";
 const idConverterUrl = "https://pmc.ncbi.nlm.nih.gov/tools/idconv/api/v1/articles/";
 const pubmedToolName = "openconnector";
@@ -549,7 +549,7 @@ async function fetchLinkedArticles(
 
 async function requestNcbiJson(url: URL, source: string, context: PubmedActionContext): Promise<unknown> {
   const headers = new Headers({
-    accept: "application/json",
+    "accept": "application/json",
     "user-agent": providerUserAgent,
   });
   const text = await requestNcbiText(

@@ -4,8 +4,8 @@ import type {
   ProviderExecutors,
   ProviderProxyExecutor,
 } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
-import type { ApiKeyProviderContext } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
+import type { ApiKeyProviderContext } from "../provider-executors.ts";
 
 import {
   compactObject,
@@ -16,10 +16,10 @@ import {
   optionalString,
   requiredString,
 } from "../../core/cast.ts";
+import { defineApiKeyProviderExecutors } from "../provider-executors.ts";
+import { defineProviderProxy } from "../provider-proxy.ts";
 import {
   createProviderTimeout,
-  defineApiKeyProviderExecutors,
-  defineProviderProxy,
   isAbortLikeError,
   ProviderRequestError,
   providerUserAgent,
@@ -27,14 +27,14 @@ import {
 } from "../provider-runtime.ts";
 
 const service = "openstatus";
-export const openstatusApiBaseUrl = "https://api.openstatus.dev";
+const openstatusApiBaseUrl = "https://api.openstatus.dev";
 
 const monitorService = "openstatus.monitor.v1.MonitorService";
 
 type OpenstatusRequestPhase = "validate" | "execute";
 type OpenstatusActionHandler = (input: Record<string, unknown>, context: ApiKeyProviderContext) => Promise<unknown>;
 
-export const openstatusActionHandlers: ProviderActionHandlers<"openstatus", OpenstatusActionHandler> = {
+const openstatusActionHandlers: ProviderActionHandlers<"openstatus", OpenstatusActionHandler> = {
   list_monitors(input, context) {
     return listMonitors(input, context);
   },
@@ -73,11 +73,7 @@ export const proxy: ProviderProxyExecutor = defineProviderProxy({
     type: "api_key_header",
     name: "x-openstatus-key",
   },
-  customizeRequest({ headers }) {
-    if (!headers.has("accept")) {
-      headers.set("accept", "application/json");
-    }
-  },
+  defaultHeaders: { accept: "application/json" },
 });
 
 export const credentialValidators: CredentialValidators = {
@@ -86,7 +82,7 @@ export const credentialValidators: CredentialValidators = {
   },
 };
 
-export async function validateOpenstatusCredential(
+async function validateOpenstatusCredential(
   input: Record<string, string>,
   fetcher: typeof fetch,
   signal?: AbortSignal,
@@ -346,7 +342,7 @@ async function openstatusFetch(input: {
 
 function buildOpenstatusHeaders(apiKey: string, hasJsonBody: boolean): Headers {
   const headers = new Headers({
-    accept: "application/json",
+    "accept": "application/json",
     "user-agent": providerUserAgent,
     "x-openstatus-key": apiKey,
   });

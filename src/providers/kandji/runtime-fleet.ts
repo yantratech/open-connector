@@ -1,4 +1,4 @@
-import type { ProviderActionHandlerSubset, ProviderRuntimeHandler } from "../provider-runtime.ts";
+import type { ProviderActionHandlerSubset, ProviderRuntimeHandler } from "../provider-executors.ts";
 import type { KandjiActionContext } from "./runtime-request.ts";
 
 import { compactObject, optionalString } from "../../core/cast.ts";

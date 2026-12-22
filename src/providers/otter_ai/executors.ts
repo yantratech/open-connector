@@ -1,6 +1,10 @@
-import type { CredentialValidationResult, CredentialValidators, ProviderExecutors } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
-import type { ApiKeyProviderContext } from "../provider-runtime.ts";
+import type {
+  CredentialValidationResult,
+  CredentialValidators,
+  ProviderExecutors,
+  ProviderProxyExecutor,
+} from "../../core/types.ts";
+import type { ProviderActionHandlers, ApiKeyProviderContext } from "../provider-executors.ts";
 
 import {
   compactObject,
@@ -10,7 +14,9 @@ import {
   optionalString,
   requiredString,
 } from "../../core/cast.ts";
-import { defineApiKeyProviderExecutors, providerUserAgent, ProviderRequestError } from "../provider-runtime.ts";
+import { defineApiKeyProviderExecutors } from "../provider-executors.ts";
+import { defineProviderProxy } from "../provider-proxy.ts";
+import { providerUserAgent, ProviderRequestError, providerInputError } from "../provider-runtime.ts";
 
 const service = "otter_ai";
 const otterAiApiBaseUrl = "https://api.otter.ai";
@@ -19,7 +25,7 @@ const otterAiValidationPath = "/v1/workspace";
 type OtterAiRequestPhase = "validate" | "execute";
 type OtterAiActionHandler = (input: Record<string, unknown>, context: ApiKeyProviderContext) => Promise<unknown>;
 
-export const otterAiActionHandlers: ProviderActionHandlers<"otter_ai", OtterAiActionHandler> = {
+const otterAiActionHandlers: ProviderActionHandlers<"otter_ai", OtterAiActionHandler> = {
   async get_workspace(_input, context): Promise<unknown> {
     const payload = await requestOtterAi(context, otterAiUrl("/v1/workspace"), "execute");
     const wrapper = asOtterWrapper(payload, "Otter.ai workspace response");
@@ -89,6 +95,16 @@ export const otterAiActionHandlers: ProviderActionHandlers<"otter_ai", OtterAiAc
   },
 };
 
+export const proxy: ProviderProxyExecutor = defineProviderProxy({
+  service,
+  baseUrl: otterAiApiBaseUrl,
+  auth: { type: "api_key_authorization", prefix: "Bearer " },
+  skipDnsValidation: true,
+  customizeRequest({ headers }) {
+    headers.set("accept", "application/json");
+  },
+});
+
 export const executors: ProviderExecutors = defineApiKeyProviderExecutors(service, otterAiActionHandlers);
 
 export const credentialValidators: CredentialValidators = {
@@ -100,7 +116,7 @@ export const credentialValidators: CredentialValidators = {
 /**
  * Validate an Otter.ai API key and return the workspace identity represented by it.
  */
-export async function validateOtterAiApiKey(
+async function validateOtterAiApiKey(
   apiKey: string,
   fetcher: typeof fetch,
   signal?: AbortSignal,
@@ -118,9 +134,7 @@ export async function validateOtterAiApiKey(
     profile: {
       accountId: workspaceId ?? ownerEmail ?? "api_key",
       displayName,
-      grantedScopes: [],
     },
-    grantedScopes: [],
     metadata: compactObject({
       apiBaseUrl: otterAiApiBaseUrl,
       validationEndpoint: otterAiValidationPath,
@@ -163,11 +177,7 @@ function otterAiUrl(path: string, query?: Record<string, unknown>): URL {
   return url;
 }
 
-async function requestOtterAi(
-  context: Pick<ApiKeyProviderContext, "apiKey" | "fetcher" | "signal">,
-  url: URL,
-  phase: OtterAiRequestPhase,
-): Promise<unknown> {
+async function requestOtterAi(context: ApiKeyProviderContext, url: URL, phase: OtterAiRequestPhase): Promise<unknown> {
   let response: Response;
   try {
     response = await context.fetcher(url, {
@@ -199,8 +209,8 @@ async function requestOtterAi(
 
 function otterAiHeaders(apiKey: string): Record<string, string> {
   return {
-    accept: "application/json",
-    authorization: `Bearer ${apiKey}`,
+    "accept": "application/json",
+    "authorization": `Bearer ${apiKey}`,
     "user-agent": providerUserAgent,
   };
 }
@@ -210,7 +220,7 @@ function otterAiError(status: number, message: string, phase: OtterAiRequestPhas
     return new ProviderRequestError(429, message);
   }
   if (phase === "validate" && (status === 401 || status === 403)) {
-    return new ProviderRequestError(400, message);
+    return providerInputError(message);
   }
   if (status === 400 || status === 404 || status === 422) {
     return new ProviderRequestError(status, message);

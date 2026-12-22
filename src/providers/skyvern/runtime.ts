@@ -2,7 +2,7 @@ import { optionalBoolean, optionalInteger, optionalRecord, optionalString } from
 import { jsonObject } from "../../core/request.ts";
 import { createProviderTimeout, ProviderRequestError, providerUserAgent } from "../provider-runtime.ts";
 
-export const skyvernApiBaseUrl = "https://api.skyvern.com";
+const skyvernApiBaseUrl = "https://api.skyvern.com";
 type SkyvernRequestPhase = "validate" | "execute";
 
 export async function validateSkyvernCredential(apiKey: string, fetcher: typeof fetch): Promise<void> {
@@ -192,7 +192,7 @@ async function requestSkyvernJson(input: {
     const response = await input.fetcher(new URL(input.path, skyvernApiBaseUrl), {
       method: input.method,
       headers: {
-        accept: "application/json",
+        "accept": "application/json",
         "content-type": "application/json",
         "x-api-key": input.apiKey,
         "user-agent": providerUserAgent,

@@ -5,7 +5,9 @@ import type {
   ProviderProxyExecutor,
 } from "../../core/types.ts";
 
-import { defineProviderExecutors, defineProviderProxy, requireApiKeyCredential } from "../provider-runtime.ts";
+import { requireApiKeyCredential } from "../provider-credentials.ts";
+import { defineProviderExecutors } from "../provider-executors.ts";
+import { defineProviderProxy } from "../provider-proxy.ts";
 import { mattermostActionHandlers, normalizeMattermostUrls, validateMattermostCredential } from "./runtime.ts";
 
 const service = "mattermost";
@@ -21,6 +23,7 @@ export const executors: ProviderExecutors = defineProviderExecutors({
       apiBaseUrl: urls.apiBaseUrl,
       fetcher,
       signal: context.signal,
+      transitFiles: context.transitFiles,
     };
   },
 });

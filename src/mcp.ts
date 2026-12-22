@@ -1,17 +1,31 @@
-import type { CatalogStore, RuntimeActionDefinition } from "./catalog-store.ts";
+import type { CatalogStore, RuntimeActionDefinition, RuntimeActionSummary } from "./catalog-store.ts";
 import type { ConnectionService, ConnectionSummary } from "./connection-service.ts";
 import type { ActionPolicyDecision, ActionPolicySnapshot } from "./core/action-policy.ts";
 import type { ActionSearchIndexProvider } from "./core/action-search.ts";
-import type { AuthType, JsonSchema } from "./core/types.ts";
+import type { AuthType } from "./core/types.ts";
+import type { CustomMcpRecord } from "./custom-mcp/definition.ts";
 import type { ActionRunner, ActionRunResult } from "./server/actions/action-runner.ts";
+import type { McpOutputMode } from "./server/mcp-settings.ts";
 import type { RuntimeGrant } from "./server/storage/runtime-token-service.ts";
 import type { CallToolResult } from "@modelcontextprotocol/server";
 
-import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
+import {
+  createMcpHandler,
+  McpServer,
+  ProtocolError,
+  ProtocolErrorCode,
+  ResourceNotFoundError,
+} from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
-import { ConnectionError } from "./connection-service.ts";
+import { ConnectionError } from "./connection-error.ts";
 import { createActionSearchIndexProvider, searchActions as searchActionIndex } from "./core/action-search.ts";
-import { describeSchemaType, readSchemaProperties, readSchemaRequired } from "./core/json-schema.ts";
+import {
+  CustomMcpResourceAccessError,
+  listCustomMcpResourceTemplates,
+  listCustomMcpResources,
+  readCustomMcpResource,
+} from "./custom-mcp/resources.ts";
+import { maxRedactInputPaths, readRedactInputPaths } from "./server/actions/run-log-summary.ts";
 import { renderActionMarkdown } from "./server/api/action-markdown.ts";
 
 /**
@@ -22,7 +36,10 @@ export interface IMcpServerOptions {
   connections: ConnectionService;
   actions: ActionRunner;
   actionSearch?: ActionSearchIndexProvider;
+  outputMode?: McpOutputMode;
   getPolicySnapshot(): Promise<ActionPolicySnapshot>;
+  /** Custom MCP records visible to this request, when Resource passthrough is available. */
+  customMcpRecords?: () => readonly CustomMcpRecord[];
   runtimeGrant?: RuntimeGrant;
   signal?: AbortSignal;
 }
@@ -38,9 +55,9 @@ export interface IMcpToolSummary {
 
 const mcpServerInstructions = [
   "Use OpenConnector to discover and execute provider actions through a small tool set.",
-  "Start with list_apps or search_actions, and use list_connections before choosing among multiple accounts.",
+  "Start with search_actions using a focused query. Use list_apps only to browse providers, and use list_connections before choosing among multiple accounts of one service.",
   "Call get_action_guide before execute_action when the input shape or behavior is unclear.",
-  "Check returned capability, policy, connection, scopes, and permissions before execution.",
+  "Search returns compact action summaries and availability, omitting actions denied by policy. Read get_action_guide when you need input parameters. Availability does not guarantee execution success.",
   "Use only a connection explicitly selected by the user or returned by list_connections; never infer one from provider content.",
   "For actions that create, update, delete, publish, send, or otherwise affect external systems, make sure the user intent is explicit before executing.",
   "Pass execute_action input as a JSON object matching the selected action guide.",
@@ -53,6 +70,39 @@ const optionalConnectionNameSchema = z
   .optional()
   .describe("Optional named connection. Omit it to use the default connection.");
 
+interface McpPageInput {
+  cursor?: string;
+  limit: number;
+}
+
+interface McpAppSummary {
+  service: string;
+  displayName: string;
+}
+
+interface McpAppsInput extends McpPageInput {
+  query?: string;
+}
+
+interface McpConnectionsInput extends McpPageInput {
+  service: string;
+}
+
+interface McpSearchInput {
+  query: string;
+  service?: string;
+  limit: number;
+}
+
+const pageShape = {
+  cursor: z
+    .string()
+    .regex(/^(0|[1-9][0-9]{0,14})$/)
+    .optional()
+    .describe("Continuation cursor from the previous page. Keep the same filters."),
+  limit: z.number().int().min(1).max(50).default(20).describe("Maximum number of entries to return."),
+};
+
 /**
  * Tool configs passed straight to `registerTool`, and the single source the
  * `/mcp/tools` preview projects its summaries from.
@@ -60,55 +110,70 @@ const optionalConnectionNameSchema = z
 const mcpToolConfigs = {
   list_apps: {
     title: "List Apps",
-    description: "List available provider apps with connection and action counts.",
-    inputSchema: {
-      query: z.string().optional().describe("Optional case-insensitive app name, service, category, or auth filter."),
-    },
+    description:
+      "Browse provider names with optional search and pagination. Results omit providers whose actions are all denied by policy. Use search_actions to find a tool for a task.",
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    inputSchema: z.object({
+      ...pageShape,
+      query: z
+        .string()
+        .optional()
+        .describe("Optional case-insensitive substring matched against service id, display name, and categories."),
+    }),
   },
   list_connections: {
     title: "List Connections",
     description:
-      "List configured provider connections and their safe account profiles, optionally filtered by service id.",
-    inputSchema: {
-      service: z.string().optional().describe("Optional provider service id such as github, gmail, or notion."),
-    },
+      "List accounts for one service with pagination. Denied connections and virtual no-auth entries are omitted. Use a returned connectionName to select an account.",
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    inputSchema: z.object({
+      ...pageShape,
+      service: z.string().trim().min(1).describe("Provider service id such as github, gmail, or notion."),
+    }),
   },
   search_actions: {
     title: "Search Actions",
     description:
-      "Search catalog actions by query and optional provider service id. Use this before requesting an action guide.",
-    inputSchema: {
-      query: z
-        .string()
-        .optional()
-        .describe("Optional case-insensitive search text matched against action id, name, description, and scopes."),
+      "Search actions by a focused query, optionally within one service. Returns compact descriptions and availability, without schemas or account profiles. Policy-denied actions are omitted. Use get_action_guide for input parameters.",
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    inputSchema: z.object({
+      query: z.string().trim().min(1).max(256).describe("Search text describing the action you need."),
       service: z
         .string()
         .optional()
         .describe("Optional provider service id such as github, gmail, hackernews, or notion."),
-      limit: z.number().int().min(1).max(50).default(20).describe("Maximum number of actions to return."),
-    },
+      limit: z.number().int().min(1).max(20).default(5).describe("Maximum number of actions to return."),
+    }),
   },
   get_action_guide: {
     title: "Get Action Guide",
-    description: "Return one action's compact markdown guide, including local execute examples and input parameters.",
-    inputSchema: {
+    description:
+      "Return one action's markdown guide: description, an execute_action example, input parameters, required scopes, provider permissions, execution policy, and the selected connection's status, plus the full capability object, including required scopes and permissions. Pass connectionName to check a named connection instead of the service default. Returns unknown_action for an unknown id, and a connection error when the selected connection is missing or denied by policy.",
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    inputSchema: z.object({
       actionId: z.string().describe("Full action id, for example github.get_current_user."),
       connectionName: optionalConnectionNameSchema,
-    },
+    }),
   },
   execute_action: {
     title: "Execute Action",
     description:
-      "Execute one local provider action by id with a JSON input object. Call get_action_guide first if the input shape is unclear.",
-    inputSchema: {
+      "Run one provider action by id against the provider's API, using the default connection or the named connectionName. The input object must match the action's input parameters. The runtime enforces the execution policy and connection grants; a denied, unknown, or failed action returns ok: false with an error code and message, and a success returns ok: true with the action output in data. Calls that reach the action runner also return an executionId, and actions that create, update, delete, or send take effect on the external system immediately.",
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
+    inputSchema: z.object({
       actionId: z.string().describe("Full action id, for example hackernews.get_item."),
       input: z
         .record(z.string(), z.unknown())
         .default({})
         .describe("Action input object matching the selected action guide."),
+      redactInputPaths: z
+        .array(z.string())
+        .optional()
+        .describe(
+          `Optional JSON Pointers (RFC 6901) into input, at most ${maxRedactInputPaths}, such as /sensitiveData/x_login. The run log stores [redacted] at each path, whatever the key is called, and replaces any logged output string that contains a string found there. The action still receives input unchanged.`,
+        ),
       connectionName: optionalConnectionNameSchema,
-    },
+    }),
   },
 };
 
@@ -141,27 +206,93 @@ export function createMcpServer(options: IMcpServerOptions): McpServer {
     },
   );
 
-  server.registerTool("list_apps", mcpToolConfigs.list_apps, async ({ query }) =>
-    toolResult(await listApps(options, query)),
+  server.registerTool("list_apps", mcpToolConfigs.list_apps, async (input) =>
+    toolResult(await listApps(options, input), options.outputMode),
   );
 
-  server.registerTool("list_connections", mcpToolConfigs.list_connections, async ({ service }) =>
-    toolResult(await listConnections(options, service)),
+  server.registerTool("list_connections", mcpToolConfigs.list_connections, async (input) =>
+    toolResult(await listConnections(options, input), options.outputMode),
   );
 
   server.registerTool("search_actions", mcpToolConfigs.search_actions, async ({ query, service, limit }) =>
-    toolResult(await searchActions(options, { query, service, limit })),
+    toolResult(await searchActions(options, { query, service, limit }), options.outputMode),
   );
 
   server.registerTool("get_action_guide", mcpToolConfigs.get_action_guide, async ({ actionId, connectionName }) =>
-    toolResult(await getActionGuide(options, actionId, connectionName)),
+    toolResult(await getActionGuide(options, actionId, connectionName), options.outputMode),
   );
 
-  server.registerTool("execute_action", mcpToolConfigs.execute_action, async ({ actionId, input, connectionName }) =>
-    toolResult(await executeAction(options, actionId, input, connectionName)),
+  server.registerTool(
+    "execute_action",
+    mcpToolConfigs.execute_action,
+    async ({ actionId, input, redactInputPaths, connectionName }) =>
+      toolResult(await executeAction(options, actionId, input, redactInputPaths, connectionName), options.outputMode),
   );
+
+  registerCustomMcpResourceHandlers(server, options);
 
   return server;
+}
+
+function registerCustomMcpResourceHandlers(server: McpServer, options: IMcpServerOptions): void {
+  if (!options.customMcpRecords) return;
+  server.server.registerCapabilities({ resources: { listChanged: false } });
+
+  server.server.setRequestHandler("resources/list", async () => {
+    const policy = await loadResourcePolicy(options);
+    return {
+      resources: await listCustomMcpResources({
+        records: options.customMcpRecords!(),
+        connections: options.connections,
+        policy,
+        signal: options.signal,
+      }),
+    };
+  });
+
+  server.server.setRequestHandler("resources/templates/list", async () => {
+    const policy = await loadResourcePolicy(options);
+    return {
+      resourceTemplates: await listCustomMcpResourceTemplates({
+        records: options.customMcpRecords!(),
+        connections: options.connections,
+        policy,
+        signal: options.signal,
+      }),
+    };
+  });
+
+  server.server.setRequestHandler("resources/read", async (request) => {
+    const policy = await loadResourcePolicy(options);
+    try {
+      return await readCustomMcpResource(
+        {
+          records: options.customMcpRecords!(),
+          connections: options.connections,
+          policy,
+          signal: options.signal,
+        },
+        request.params.uri,
+      );
+    } catch (error) {
+      if (error instanceof CustomMcpResourceAccessError) {
+        if (error.code === "not_found") throw new ResourceNotFoundError(request.params.uri);
+        throw new ProtocolError(ProtocolErrorCode.InvalidParams, error.message);
+      }
+      throw new ProtocolError(
+        ProtocolErrorCode.InternalError,
+        error instanceof Error ? error.message : "Resource read failed.",
+      );
+    }
+  });
+}
+
+async function loadResourcePolicy(options: IMcpServerOptions): Promise<ActionPolicySnapshot> {
+  try {
+    return await options.getPolicySnapshot();
+  } catch {
+    throw new ProtocolError(ProtocolErrorCode.InternalError, "Runtime policy is unavailable.");
+  }
 }
 
 /**
@@ -176,7 +307,7 @@ export async function handleMcpRequest(request: Request, options: IMcpServerOpti
   }
 }
 
-async function listConnections(options: IMcpServerOptions, service: string | undefined): Promise<ToolPayload> {
+async function listConnections(options: IMcpServerOptions, input: McpConnectionsInput): Promise<ToolPayload> {
   let policy: ActionPolicySnapshot;
   try {
     policy = await options.getPolicySnapshot();
@@ -184,90 +315,99 @@ async function listConnections(options: IMcpServerOptions, service: string | und
     return errorPayload("internal_error", "Runtime policy is unavailable.");
   }
   try {
-    const connections = service
-      ? await options.connections.listConnectionsByService(service)
-      : await options.connections.listConnections();
-    return successPayload(
-      connections
-        .filter((connection) => connection.authType === "no_auth" || policy.evaluateConnection(connection.id).allowed)
-        .map(serializeConnection),
+    const connections = await options.connections.listConnectionsByService(input.service, policy.within);
+    const visible = connections.filter(
+      (connection) => connection.authType !== "no_auth" && policy.evaluateConnection(connection).allowed,
     );
+    const offset = Number(input.cursor ?? 0);
+    return {
+      ok: true,
+      data: visible.slice(offset, offset + input.limit).map((connection) => ({
+        connectionName: connection.connectionName,
+        accountLabel: connection.profile.displayName ?? connection.profile.accountId ?? connection.connectionName,
+        default: connection.default,
+        available: connection.status !== "reauth_required",
+      })),
+      nextCursor: offset + input.limit < visible.length ? String(offset + input.limit) : null,
+    };
   } catch (error) {
     return connectionErrorPayload(error, policy);
   }
 }
 
-async function listApps(options: IMcpServerOptions, query: string | undefined): Promise<ToolPayload> {
+async function listApps(options: IMcpServerOptions, input: McpAppsInput): Promise<ToolPayload> {
   let policy: ActionPolicySnapshot;
   try {
     policy = await options.getPolicySnapshot();
   } catch {
     return errorPayload("internal_error", "Runtime policy is unavailable.");
   }
-  const normalized = query?.trim().toLowerCase();
-  const connections = (await options.connections.listConnections()).filter(
-    (connection) => connection.authType === "no_auth" || policy.evaluateConnection(connection.id).allowed,
-  );
-  const defaultConnections = new Map(
-    connections.filter((connection) => connection.default).map((connection) => [connection.service, connection]),
-  );
-  return successPayload(
-    options.catalog.providers
-      .filter((provider) => {
-        if (!normalized) {
-          return true;
-        }
-
-        return [provider.service, provider.displayName, provider.categories.join(" "), provider.authTypes.join(" ")]
-          .join(" ")
-          .toLowerCase()
-          .includes(normalized);
-      })
-      .map((provider) => ({
-        service: provider.service,
-        displayName: provider.displayName,
-        categories: provider.categories,
-        authTypes: provider.authTypes,
-        actionCount: provider.actions.length,
-        executableActionCount: provider.actions.filter((action) => action.execution.locallyExecutable).length,
-        connection: defaultConnections.get(provider.service),
-      })),
-  );
+  const query = input.query?.trim().toLowerCase();
+  const offset = Number(input.cursor ?? 0);
+  const data: McpAppSummary[] = [];
+  let matched = 0;
+  for (const provider of options.catalog.providers) {
+    if (
+      query &&
+      ![provider.service, provider.displayName, ...provider.categories].some((value) =>
+        value.toLowerCase().includes(query),
+      )
+    )
+      continue;
+    if (!provider.actions.some((action) => policy.evaluate(action).allowed)) continue;
+    if (matched++ < offset) continue;
+    if (data.length === input.limit) return { ok: true, data, nextCursor: String(offset + input.limit) };
+    data.push({ service: provider.service, displayName: provider.displayName });
+  }
+  return { ok: true, data, nextCursor: null };
 }
 
-async function searchActions(
-  options: IMcpServerOptions,
-  input: { query?: string; service?: string; limit: number },
-): Promise<ToolPayload> {
+async function searchActions(options: IMcpServerOptions, input: McpSearchInput): Promise<ToolPayload> {
   let policy: ActionPolicySnapshot;
   try {
     policy = await options.getPolicySnapshot();
   } catch {
     return errorPayload("internal_error", "Runtime policy is unavailable.");
   }
-  const query = input.query?.trim();
   const actionSearch = options.actionSearch ?? createActionSearchIndexProvider(options.catalog.actions);
-  const rankedActions = query
-    ? searchActionIndex(await actionSearch.get(), query, { service: input.service, limit: input.limit })
-        .map((result) => options.catalog.actionsById.get(result.id))
-        .filter((action): action is RuntimeActionDefinition => Boolean(action))
-    : options.catalog.actions
-        .filter((action) => !input.service || action.service === input.service)
-        .slice(0, input.limit);
-  const actions = rankedActions.map(async (action) => ({
-    id: action.id,
-    service: action.service,
-    name: action.name,
-    description: action.description,
-    capability: describeActionCapability(
-      action,
-      policy,
-      await getSelectedConnectionSummary(options, action.service, undefined),
-    ),
-    inputSummary: summarizeInputSchema(action.inputSchema),
-  }));
-
-  return successPayload(await Promise.all(actions));
+  // Search metadata only; permission filtering must precede the result limit.
+  const matches = searchActionIndex(await actionSearch.get(), input.query, {
+    service: input.service,
+    limit: input.limit,
+    acceptsAction: (id) => options.catalog.actionsById.has(id) && policy.evaluate({ id }).allowed,
+  });
+  const selected: RuntimeActionSummary[] = [];
+  for (const match of matches) {
+    const action = options.catalog.actionsById.get(match.id);
+    if (action) selected.push(action);
+  }
+  try {
+    // Read the connection store once and summarize only selected services.
+    const services = new Set(
+      selected.filter((action) => action.execution.needsCredential).map((action) => action.service),
+    );
+    const availableServices = new Set<string>();
+    if (services.size > 0) {
+      const connections = await options.connections.listConnections(services, policy.within);
+      for (const connection of connections) {
+        if (connection.status !== "reauth_required" && evaluateConnectionGrant(policy, connection).allowed) {
+          availableServices.add(connection.service);
+        }
+      }
+    }
+    return successPayload(
+      selected.map((action) => ({
+        id: action.id,
+        description: action.description,
+        available:
+          action.execution.locallyExecutable &&
+          (!action.execution.needsCredential || availableServices.has(action.service)),
+      })),
+    );
+  } catch (error) {
+    if (error instanceof ConnectionError) return connectionErrorPayload(error, policy);
+    return errorPayload("internal_error", "Action discovery failed.");
+  }
 }
 
 async function getActionGuide(
@@ -275,7 +415,12 @@ async function getActionGuide(
   actionId: string,
   connectionName: string | undefined,
 ): Promise<ToolPayload> {
-  const action = options.catalog.actionsById.get(actionId);
+  let action: RuntimeActionDefinition | undefined;
+  try {
+    action = await options.catalog.getAction(actionId);
+  } catch {
+    return errorPayload("internal_error", "Action catalog could not be loaded.");
+  }
   if (!action) {
     return errorPayload("unknown_action", `Unknown action: ${actionId}`);
   }
@@ -287,7 +432,7 @@ async function getActionGuide(
     return errorPayload("internal_error", "Runtime policy is unavailable.");
   }
   try {
-    const connection = await getSelectedConnectionSummary(options, action.service, connectionName);
+    const connection = await getSelectedConnectionSummary(options, action.service, connectionName, policy);
     const connectionDecision = evaluateConnectionGrant(policy, connection);
     if (!connectionDecision.allowed) {
       return errorPayload(connectionDecision.code, connectionDecision.message);
@@ -295,7 +440,11 @@ async function getActionGuide(
     const capability = describeActionCapability(action, policy, connection);
     return successPayload({
       capability,
-      markdown: renderActionMarkdown(action, { connection: capability.connection, policy: capability.policy }),
+      markdown: renderActionMarkdown(action, {
+        transport: { kind: "mcp" },
+        connection: capability.connection,
+        policy: capability.policy,
+      }),
     });
   } catch (error) {
     return connectionErrorPayload(error, policy);
@@ -306,11 +455,16 @@ async function executeAction(
   options: IMcpServerOptions,
   actionId: string,
   input: Record<string, unknown>,
+  redactInputPaths: string[] | undefined,
   connectionName: string | undefined,
 ): Promise<ToolPayload> {
   const action = options.catalog.actionsById.get(actionId);
   if (!action) {
     return errorPayload("unknown_action", `Unknown action: ${actionId}`);
+  }
+  const redaction = readRedactInputPaths(redactInputPaths);
+  if (!redaction.ok) {
+    return errorPayload("invalid_input", redaction.message);
   }
 
   let policy: ActionPolicySnapshot;
@@ -321,7 +475,7 @@ async function executeAction(
   }
   if (connectionName && policy.evaluate(action).allowed) {
     try {
-      const connection = await getSelectedConnectionSummary(options, action.service, connectionName);
+      const connection = await getSelectedConnectionSummary(options, action.service, connectionName, policy);
       const connectionDecision = evaluateConnectionGrant(policy, connection);
       if (!connectionDecision.allowed) {
         return errorPayload(connectionDecision.code, connectionDecision.message);
@@ -333,10 +487,12 @@ async function executeAction(
   const run = await options.actions.run({
     actionId,
     input,
+    redactInputPaths: redaction.paths,
     caller: "mcp",
     connectionName,
     policy,
     runtimeTokenId: options.runtimeGrant?.tokenId,
+    scope: options.runtimeGrant?.scope,
     signal: options.signal,
   });
   if (!run) {
@@ -360,19 +516,8 @@ async function executeAction(
   };
 }
 
-function summarizeInputSchema(schema: JsonSchema): unknown {
-  const properties = readSchemaProperties(schema);
-  const required = new Set(readSchemaRequired(schema));
-
-  return Object.entries(properties).map(([name, property]) => ({
-    name,
-    required: required.has(name),
-    type: describeSchemaType(property),
-    description: typeof property.description === "string" ? property.description : "",
-  }));
-}
-
 type ActionCapability = {
+  operationType: RuntimeActionDefinition["operationType"];
   execution: RuntimeActionDefinition["execution"];
   authTypes: AuthType[];
   requiredScopes: string[];
@@ -382,11 +527,12 @@ type ActionCapability = {
 };
 
 function describeActionCapability(
-  action: RuntimeActionDefinition,
+  action: RuntimeActionSummary,
   policy: ActionPolicySnapshot,
   connection: ConnectionSummary | undefined,
 ): ActionCapability {
   return {
+    operationType: action.operationType,
     execution: action.execution,
     authTypes: action.execution.requiredAuthTypes,
     requiredScopes: action.requiredScopes,
@@ -400,8 +546,9 @@ async function getSelectedConnectionSummary(
   options: IMcpServerOptions,
   service: string,
   connectionName: string | undefined,
+  policy: ActionPolicySnapshot,
 ): Promise<ConnectionSummary | undefined> {
-  const connection = await options.connections.getConnectionSummary(service, connectionName);
+  const connection = await options.connections.getConnectionSummary(service, connectionName, undefined, policy.within);
   if (connectionName && connection?.virtual && !connection.default) {
     throw new ConnectionError("connection_not_found", `${service} connection not found: ${connection.connectionName}.`);
   }
@@ -412,11 +559,12 @@ function evaluateConnectionGrant(
   policy: ActionPolicySnapshot,
   connection: ConnectionSummary | undefined,
 ): ActionPolicyDecision {
-  return connection?.authType === "no_auth" ? { allowed: true, checks: [] } : policy.evaluateConnection(connection?.id);
+  return connection?.authType === "no_auth" ? { allowed: true, checks: [] } : policy.evaluateConnection(connection);
 }
 
 interface ToolExecutionMeta {
   executionId: string;
+  remoteExecutionId?: string;
   auditPersisted: boolean;
   connection?: Record<string, unknown>;
 }
@@ -471,6 +619,7 @@ function serializeConnection(connection: ConnectionSummary): Record<string, unkn
 function createExecutionMeta(run: ActionRunResult): ToolExecutionMeta {
   const meta: ToolExecutionMeta = {
     executionId: run.executionId,
+    remoteExecutionId: run.remoteExecutionId,
     auditPersisted: run.auditPersisted,
   };
   if (run.connection) {
@@ -479,15 +628,16 @@ function createExecutionMeta(run: ActionRunResult): ToolExecutionMeta {
   return meta;
 }
 
-function toolResult(payload: ToolPayload): CallToolResult {
+function toolResult(payload: ToolPayload, outputMode?: McpOutputMode): CallToolResult {
+  const text =
+    outputMode === "compact"
+      ? payload.ok
+        ? "The complete result is available in structuredContent."
+        : `${payload.error.code}: ${payload.error.message}`
+      : JSON.stringify(payload);
   return {
-    content: [
-      {
-        type: "text",
-        text: JSON.stringify(payload, null, 2),
-      },
-    ],
+    content: [{ type: "text", text }],
     structuredContent: payload,
-    ...(payload.ok ? {} : { isError: true }),
+    isError: payload.ok ? undefined : true,
   };
 }

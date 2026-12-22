@@ -1,4 +1,4 @@
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
 
 import { Buffer } from "node:buffer";
 import { compactObject, optionalInteger, optionalRecord, optionalString } from "../../core/cast.ts";
@@ -11,7 +11,7 @@ import {
 
 export const confluentApiBaseUrl = "https://api.confluent.cloud";
 
-export interface ConfluentContext {
+interface ConfluentContext {
   apiKeyId: string;
   apiSecret: string;
   fetcher: typeof fetch;
@@ -97,7 +97,6 @@ export const confluentActionHandlers: ProviderActionHandlers<
 
 export async function validateConfluentCredential(context: ConfluentContext): Promise<{
   profile: { accountId: string; displayName: string };
-  grantedScopes: string[];
   metadata: Record<string, unknown>;
 }> {
   const payload = requireRecord(
@@ -111,7 +110,6 @@ export async function validateConfluentCredential(context: ConfluentContext): Pr
       accountId: organizationId ?? context.apiKeyId,
       displayName: optionalTrimmedString(organization?.display_name) ?? `Confluent Cloud ${context.apiKeyId}`,
     },
-    grantedScopes: [],
     metadata: compactObject({ apiBaseUrl: confluentApiBaseUrl, apiKeyId: context.apiKeyId, organizationId }),
   };
 }
@@ -158,7 +156,7 @@ async function getResource(
   };
 }
 
-export async function requestConfluentJson(context: ConfluentContext, input: RequestInput): Promise<unknown> {
+async function requestConfluentJson(context: ConfluentContext, input: RequestInput): Promise<unknown> {
   const url = new URL(input.path, `${confluentApiBaseUrl}/`);
   for (const [key, value] of Object.entries(input.query ?? {}))
     if (value !== undefined) url.searchParams.set(key, value);
@@ -167,8 +165,8 @@ export async function requestConfluentJson(context: ConfluentContext, input: Req
     const response = await context.fetcher(url, {
       method: input.method ?? "GET",
       headers: compactObject({
-        accept: "application/json",
-        authorization: buildConfluentAuthorizationHeader(context.apiKeyId, context.apiSecret),
+        "accept": "application/json",
+        "authorization": buildConfluentAuthorizationHeader(context.apiKeyId, context.apiSecret),
         "content-type": input.body ? "application/json" : undefined,
         "user-agent": providerUserAgent,
       }) as Record<string, string>,

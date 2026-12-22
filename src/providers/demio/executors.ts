@@ -4,17 +4,17 @@ import type {
   ProviderExecutors,
   ProviderProxyExecutor,
 } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
 
 import { compactObject, optionalBoolean, optionalRecord, optionalString } from "../../core/cast.ts";
+import { requireApiKeyCredential } from "../provider-credentials.ts";
+import { defineProviderExecutors } from "../provider-executors.ts";
+import { defineProviderProxy } from "../provider-proxy.ts";
 import {
   createProviderTimeout,
-  defineProviderExecutors,
-  defineProviderProxy,
   providerUserAgent,
   ProviderRequestError,
   readProviderTextBody,
-  requireApiKeyCredential,
 } from "../provider-runtime.ts";
 
 const service = "demio";
@@ -31,7 +31,7 @@ interface DemioContext {
 }
 type DemioActionHandler = (input: Record<string, unknown>, context: DemioContext) => Promise<unknown>;
 
-export const demioActionHandlers: ProviderActionHandlers<"demio", DemioActionHandler> = {
+const demioActionHandlers: ProviderActionHandlers<"demio", DemioActionHandler> = {
   list_events(input, context) {
     return requestDemioAction(context, {
       method: "GET",
@@ -124,7 +124,6 @@ export const credentialValidators: CredentialValidators = {
         accountId: "api_key",
         displayName: sandbox ? "Demio Sandbox API Key" : "Demio API Key",
       },
-      grantedScopes: [],
       metadata: compactObject({
         apiBaseUrl: demioApiBaseUrl,
         validationEndpoint: "/ping",
@@ -177,7 +176,7 @@ async function requestDemioJson(input: {
     const response = await input.fetcher(url, {
       method: input.method,
       headers: {
-        accept: "application/json",
+        "accept": "application/json",
         "api-key": input.apiKey,
         "api-secret": input.apiSecret,
         "user-agent": providerUserAgent,

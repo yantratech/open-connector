@@ -19,6 +19,7 @@ import {
 export const xeroAccountingWriteActions: ActionDefinition[] = [
   {
     name: "create_account",
+    operationType: "write" as const,
     description: "Create a Xero account.",
     requiredScopes: ["accounting.settings"],
     inputSchema: s.object(
@@ -35,6 +36,7 @@ export const xeroAccountingWriteActions: ActionDefinition[] = [
   },
   {
     name: "create_bank_transaction",
+    operationType: "write" as const,
     description: "Create a Xero bank transaction. Defaults to AUTHORISED.",
     requiredScopes: ["accounting.banktransactions"],
     inputSchema: s.object(
@@ -51,6 +53,7 @@ export const xeroAccountingWriteActions: ActionDefinition[] = [
   },
   {
     name: "create_credit_note",
+    operationType: "write" as const,
     description: "Create a Xero credit note. Defaults to DRAFT.",
     requiredScopes: ["accounting.invoices"],
     inputSchema: s.object(
@@ -68,6 +71,7 @@ export const xeroAccountingWriteActions: ActionDefinition[] = [
   },
   {
     name: "create_item",
+    operationType: "write" as const,
     description: "Create a Xero item.",
     requiredScopes: ["accounting.settings"],
     inputSchema: s.object(
@@ -84,6 +88,7 @@ export const xeroAccountingWriteActions: ActionDefinition[] = [
   },
   {
     name: "create_manual_journal",
+    operationType: "write" as const,
     description: "Create a Xero manual journal. Defaults to DRAFT.",
     requiredScopes: ["accounting.manualjournals"],
     inputSchema: s.object(
@@ -101,6 +106,7 @@ export const xeroAccountingWriteActions: ActionDefinition[] = [
   },
   {
     name: "create_purchase_order",
+    operationType: "write" as const,
     description: "Create a Xero purchase order. Defaults to DRAFT.",
     requiredScopes: ["accounting.invoices"],
     inputSchema: s.object(
@@ -118,6 +124,7 @@ export const xeroAccountingWriteActions: ActionDefinition[] = [
   },
   {
     name: "create_quote",
+    operationType: "write" as const,
     description: "Create a Xero quote. Defaults to DRAFT.",
     requiredScopes: ["accounting.invoices"],
     inputSchema: s.object(
@@ -135,6 +142,7 @@ export const xeroAccountingWriteActions: ActionDefinition[] = [
   },
   {
     name: "create_repeating_invoice",
+    operationType: "write" as const,
     description: "Create a Xero repeating invoice. Defaults to DRAFT.",
     requiredScopes: ["accounting.invoices"],
     inputSchema: s.object(
@@ -152,6 +160,7 @@ export const xeroAccountingWriteActions: ActionDefinition[] = [
   },
   {
     name: "update_account",
+    operationType: "write" as const,
     description: "Update a Xero account.",
     requiredScopes: ["accounting.settings"],
     inputSchema: s.object(
@@ -170,6 +179,7 @@ export const xeroAccountingWriteActions: ActionDefinition[] = [
   },
   {
     name: "update_bank_transaction",
+    operationType: "write" as const,
     description: "Update a Xero bank transaction. Supplied lines replace the entire line set.",
     requiredScopes: ["accounting.banktransactions"],
     inputSchema: s.object(
@@ -187,6 +197,7 @@ export const xeroAccountingWriteActions: ActionDefinition[] = [
   },
   {
     name: "update_contact",
+    operationType: "write" as const,
     description: "Update a Xero contact.",
     requiredScopes: ["accounting.contacts"],
     inputSchema: s.object(
@@ -205,6 +216,7 @@ export const xeroAccountingWriteActions: ActionDefinition[] = [
   },
   {
     name: "update_credit_note",
+    operationType: "write" as const,
     description:
       "Update a Xero credit note. Financial edits are deliberately limited to DRAFT documents. Supplied lines replace the entire line set.",
     requiredScopes: ["accounting.invoices"],
@@ -223,6 +235,7 @@ export const xeroAccountingWriteActions: ActionDefinition[] = [
   },
   {
     name: "update_invoice",
+    operationType: "write" as const,
     description:
       "Update a Xero invoice. Financial edits are deliberately limited to DRAFT documents. Supplied lines replace the entire line set.",
     requiredScopes: ["accounting.invoices"],
@@ -241,6 +254,7 @@ export const xeroAccountingWriteActions: ActionDefinition[] = [
   },
   {
     name: "update_item",
+    operationType: "write" as const,
     description: "Update a Xero item.",
     requiredScopes: ["accounting.settings"],
     inputSchema: s.object(
@@ -258,6 +272,7 @@ export const xeroAccountingWriteActions: ActionDefinition[] = [
   },
   {
     name: "update_linked_transaction",
+    operationType: "write" as const,
     description: "Update a Xero linked transaction.",
     requiredScopes: ["accounting.invoices"],
     inputSchema: s.object(
@@ -275,6 +290,7 @@ export const xeroAccountingWriteActions: ActionDefinition[] = [
   },
   {
     name: "update_manual_journal",
+    operationType: "write" as const,
     description:
       "Update a Xero manual journal. Financial edits are deliberately limited to DRAFT documents. Supplied lines replace the entire line set.",
     requiredScopes: ["accounting.manualjournals"],
@@ -293,6 +309,7 @@ export const xeroAccountingWriteActions: ActionDefinition[] = [
   },
   {
     name: "update_purchase_order",
+    operationType: "write" as const,
     description:
       "Update a Xero purchase order. Financial edits are deliberately limited to DRAFT documents. Supplied lines replace the entire line set.",
     requiredScopes: ["accounting.invoices"],
@@ -311,6 +328,7 @@ export const xeroAccountingWriteActions: ActionDefinition[] = [
   },
   {
     name: "update_quote",
+    operationType: "write" as const,
     description:
       "Update a Xero quote. Financial edits are deliberately limited to DRAFT documents. Supplied lines replace the entire line set.",
     requiredScopes: ["accounting.invoices"],
@@ -329,6 +347,7 @@ export const xeroAccountingWriteActions: ActionDefinition[] = [
   },
   {
     name: "archive_account",
+    operationType: "destructive" as const,
     description: "Archive an account; existing transactions are retained.",
     requiredScopes: ["accounting.settings"],
     inputSchema: s.object(
@@ -345,6 +364,7 @@ export const xeroAccountingWriteActions: ActionDefinition[] = [
   },
   {
     name: "create_bank_transfer",
+    operationType: "write" as const,
     description: "Transfer a positive amount between two distinct bank accounts.",
     requiredScopes: ["accounting.banktransactions"],
     inputSchema: s.object(
@@ -366,6 +386,7 @@ export const xeroAccountingWriteActions: ActionDefinition[] = [
   },
   {
     name: "create_contact_history_note",
+    operationType: "write" as const,
     description: "Add a history note to a contact.",
     requiredScopes: ["accounting.contacts"],
     inputSchema: s.object(
@@ -383,6 +404,7 @@ export const xeroAccountingWriteActions: ActionDefinition[] = [
   },
   {
     name: "create_invoice_history_note",
+    operationType: "write" as const,
     description: "Add a history note to a invoice.",
     requiredScopes: ["accounting.invoices"],
     inputSchema: s.object(
@@ -400,6 +422,7 @@ export const xeroAccountingWriteActions: ActionDefinition[] = [
   },
   {
     name: "create_currency",
+    operationType: "write" as const,
     description: "Enable an ISO currency for this organisation.",
     requiredScopes: ["accounting.settings"],
     inputSchema: s.object(
@@ -417,6 +440,7 @@ export const xeroAccountingWriteActions: ActionDefinition[] = [
   },
   {
     name: "create_linked_transaction",
+    operationType: "write" as const,
     description: "Create a billable-expense link from a source transaction and line.",
     requiredScopes: ["accounting.invoices"],
     inputSchema: s.object(
@@ -433,6 +457,7 @@ export const xeroAccountingWriteActions: ActionDefinition[] = [
   },
   {
     name: "create_payment",
+    operationType: "write" as const,
     description:
       "Pay an authorised, unsettled invoice. Amount is in invoice currency; bank_amount is the optional bank-currency amount for FX payments.",
     requiredScopes: ["accounting.payments"],
@@ -456,6 +481,7 @@ export const xeroAccountingWriteActions: ActionDefinition[] = [
   },
   {
     name: "create_tracking_category",
+    operationType: "write" as const,
     description: "Create an active tracking category.",
     requiredScopes: ["accounting.settings"],
     inputSchema: s.object(
@@ -472,6 +498,7 @@ export const xeroAccountingWriteActions: ActionDefinition[] = [
   },
   {
     name: "update_tracking_category",
+    operationType: "write" as const,
     description: "Rename or archive a tracking category.",
     requiredScopes: ["accounting.settings"],
     inputSchema: s.object(
@@ -490,6 +517,7 @@ export const xeroAccountingWriteActions: ActionDefinition[] = [
   },
   {
     name: "create_tracking_options",
+    operationType: "write" as const,
     description:
       "Create up to ten tracking options sequentially. Returns each result; stops after a transport or server failure and retains prior outcomes.",
     requiredScopes: ["accounting.settings"],
@@ -508,6 +536,7 @@ export const xeroAccountingWriteActions: ActionDefinition[] = [
   },
   {
     name: "update_tracking_options",
+    operationType: "write" as const,
     description:
       "Rename or archive up to ten tracking options. Returns each result; stops after a transport or server failure and retains prior outcomes.",
     requiredScopes: ["accounting.settings"],
@@ -536,6 +565,7 @@ export const xeroAccountingWriteActions: ActionDefinition[] = [
   },
   {
     name: "delete_draft_invoice",
+    operationType: "destructive" as const,
     description: "Delete a invoice by setting its Xero status. Requires DRAFT or SUBMITTED.",
     requiredScopes: ["accounting.invoices"],
     inputSchema: s.object(
@@ -552,6 +582,7 @@ export const xeroAccountingWriteActions: ActionDefinition[] = [
   },
   {
     name: "void_manual_journal",
+    operationType: "destructive" as const,
     description: "Void a manual journal by setting its Xero status. Requires POSTED.",
     requiredScopes: ["accounting.manualjournals"],
     inputSchema: s.object(
@@ -568,6 +599,7 @@ export const xeroAccountingWriteActions: ActionDefinition[] = [
   },
   {
     name: "delete_payment",
+    operationType: "destructive" as const,
     description: "Delete a payment by setting its Xero status. Requires AUTHORISED.",
     requiredScopes: ["accounting.payments"],
     inputSchema: s.object(
@@ -584,6 +616,7 @@ export const xeroAccountingWriteActions: ActionDefinition[] = [
   },
   {
     name: "delete_linked_transaction",
+    operationType: "destructive" as const,
     description: "Delete a billable-expense link.",
     requiredScopes: ["accounting.invoices"],
     inputSchema: s.object(
@@ -600,6 +633,7 @@ export const xeroAccountingWriteActions: ActionDefinition[] = [
   },
   {
     name: "batch_create_contacts",
+    operationType: "write" as const,
     description:
       "Create or update 1–50 contacts. Xero may update matching records. Preserves per-record validation errors and warnings; no automatic retry.",
     requiredScopes: ["accounting.contacts"],
@@ -617,6 +651,7 @@ export const xeroAccountingWriteActions: ActionDefinition[] = [
   },
   {
     name: "batch_create_invoices",
+    operationType: "write" as const,
     description:
       "Create or update 1–50 invoices. Xero may update matching records. Preserves per-record validation errors and warnings; no automatic retry.",
     requiredScopes: ["accounting.invoices"],

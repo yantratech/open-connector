@@ -1,5 +1,5 @@
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
-import type { BearerProviderContext, ProviderRuntimeHandler } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
+import type { BearerProviderContext, ProviderRuntimeHandler } from "../provider-executors.ts";
 
 import { compactObject, optionalInteger, optionalRecord, optionalString, requiredString } from "../../core/cast.ts";
 import {
@@ -7,10 +7,11 @@ import {
   providerResponseError,
   providerUserAgent,
   ProviderRequestError,
+  runProviderRequest,
+  withRetryAfterSeconds,
 } from "../provider-runtime.ts";
-import { todoistOAuthScopes } from "./scopes.ts";
 
-const todoistApiBaseUrl = "https://api.todoist.com/api/v1";
+export const todoistApiBaseUrl = "https://api.todoist.com/api/v1";
 const todoistUserPath = "/user";
 
 type TodoistRequestPhase = "validate" | "execute";
@@ -67,6 +68,9 @@ export const todoistActionHandlers: ProviderActionHandlers<"todoist", ProviderRu
   update_task(input, context) {
     return updateTask(input, context);
   },
+  move_task(input, context) {
+    return moveTask(input, context);
+  },
   close_task(input, context) {
     return closeTask(input, context);
   },
@@ -93,14 +97,9 @@ export async function validateTodoistCredential(
   signal?: AbortSignal,
 ): Promise<{
   profile: { accountId: string; displayName: string };
-  grantedScopes: string[];
   metadata: Record<string, unknown>;
 }> {
-  const validation = await fetchTodoistCurrentAccount(accessToken, fetcher, signal, "validate");
-  return {
-    ...validation,
-    grantedScopes: todoistOAuthScopes,
-  };
+  return fetchTodoistCurrentAccount(accessToken, fetcher, signal, "validate");
 }
 
 export async function fetchTodoistCurrentAccount(
@@ -110,7 +109,6 @@ export async function fetchTodoistCurrentAccount(
   phase: TodoistRequestPhase = "execute",
 ): Promise<{
   profile: { accountId: string; displayName: string };
-  grantedScopes: string[];
   metadata: Record<string, unknown>;
 }> {
   const payload = await requestTodoistJson<Record<string, unknown>>({
@@ -129,7 +127,6 @@ export async function fetchTodoistCurrentAccount(
       accountId: `todoist:user:${userId}`,
       displayName: email ?? fullName ?? userId,
     },
-    grantedScopes: [],
     metadata: compactObject({
       apiBaseUrl: todoistApiBaseUrl,
       validationEndpoint: todoistUserPath,
@@ -315,15 +312,60 @@ async function createTask(input: Record<string, unknown>, context: BearerProvide
 }
 
 async function updateTask(input: Record<string, unknown>, context: BearerProviderContext): Promise<unknown> {
-  return {
-    task: await requestTodoistJson({
+  const taskId = requiredString(input.taskId, "taskId", providerInputError);
+  const { project_id, section_id, parent_id, ...body } = buildTaskBody(input, false);
+  // Todoist's update endpoint does not move tasks; a new project, section or parent goes to the move endpoint.
+  const destination = compactObject({ project_id, section_id, parent_id });
+  const moving = Object.keys(destination).length > 0;
+  if (moving) {
+    const task = await requestTodoistMove(taskId, destination, context);
+    if (Object.keys(body).length === 0) return { task };
+  }
+  try {
+    const task = await requestTodoistJson({
       ...requestContext(context),
-      path: `/tasks/${encodeURIComponent(requiredString(input.taskId, "taskId", providerInputError))}`,
+      path: `/tasks/${encodeURIComponent(taskId)}`,
       method: "POST",
       notFoundAsInvalidInput: true,
-      body: buildTaskBody(input, false),
-    }),
-  };
+      body,
+    });
+    return { task };
+  } catch (error) {
+    if (!moving || !(error instanceof ProviderRequestError)) throw error;
+    throw new ProviderRequestError(
+      error.status,
+      `Todoist task moved, but the subsequent update could not be confirmed: ${error.message}`,
+      { ...optionalRecord(error.details), moveCompleted: true, failedStep: "update" },
+      error.code,
+    );
+  }
+}
+
+async function moveTask(input: Record<string, unknown>, context: BearerProviderContext): Promise<unknown> {
+  const taskId = requiredString(input.taskId, "taskId", providerInputError);
+  const destination = compactObject({
+    project_id: optionalString(input.projectId),
+    section_id: optionalString(input.sectionId),
+    parent_id: optionalString(input.parentId),
+  });
+  return { task: await requestTodoistMove(taskId, destination, context) };
+}
+
+async function requestTodoistMove(
+  taskId: string,
+  destination: Record<string, unknown>,
+  context: BearerProviderContext,
+): Promise<unknown> {
+  if (Object.keys(destination).length !== 1) {
+    throw providerInputError("Set exactly one of projectId, sectionId or parentId to move a Todoist task.");
+  }
+  return requestTodoistJson({
+    ...requestContext(context),
+    path: `/tasks/${encodeURIComponent(taskId)}/move`,
+    method: "POST",
+    notFoundAsInvalidInput: true,
+    body: destination,
+  });
 }
 
 async function closeTask(input: Record<string, unknown>, context: BearerProviderContext): Promise<unknown> {
@@ -410,25 +452,24 @@ async function requestTodoistJson<T = Record<string, unknown>>(input: TodoistReq
     url.searchParams.set(key, Array.isArray(value) ? value.join(",") : String(value));
   }
 
-  let response: Response;
-  try {
-    response = await input.fetcher(url, {
+  return runProviderRequest({ label: "todoist", signal: input.signal }, async (signal) => {
+    const response = await input.fetcher(url, {
       method: input.method ?? "GET",
       headers: buildTodoistHeaders(input.accessToken, input.body !== undefined),
       body: input.body === undefined ? undefined : JSON.stringify(input.body),
-      signal: input.signal,
+      signal,
     });
-  } catch (error) {
-    throw new ProviderRequestError(
-      502,
-      error instanceof Error ? `todoist request failed: ${error.message}` : "todoist request failed",
-    );
-  }
-  const payload = await parseTodoistPayload(response);
-  if (!response.ok) {
-    throw mapTodoistError(response.status, payload, input.phase, input.notFoundAsInvalidInput ?? false);
-  }
-  return payload as T;
+    const payload = await parseTodoistPayload(response);
+    if (!response.ok) {
+      throw mapTodoistError(
+        response.status,
+        withRetryAfterSeconds(response, payload),
+        input.phase,
+        input.notFoundAsInvalidInput ?? false,
+      );
+    }
+    return payload as T;
+  });
 }
 
 function requestContext(context: BearerProviderContext): Omit<TodoistRequestOptions, "path"> {
@@ -442,8 +483,8 @@ function requestContext(context: BearerProviderContext): Omit<TodoistRequestOpti
 
 function buildTodoistHeaders(accessToken: string, hasBody: boolean): Record<string, string> {
   return {
-    authorization: `Bearer ${accessToken}`,
-    accept: "application/json",
+    "authorization": `Bearer ${accessToken}`,
+    "accept": "application/json",
     "user-agent": providerUserAgent,
     ...(hasBody ? { "content-type": "application/json" } : {}),
   };

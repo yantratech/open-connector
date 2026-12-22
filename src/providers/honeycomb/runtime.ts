@@ -1,5 +1,5 @@
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
-import type { ApiKeyProviderContext } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
+import type { ApiKeyProviderContext } from "../provider-executors.ts";
 
 import {
   compactObject,
@@ -17,7 +17,7 @@ import {
   requiredInputString,
 } from "../provider-runtime.ts";
 
-export const defaultHoneycombApiBaseUrl = "https://api.honeycomb.io";
+const defaultHoneycombApiBaseUrl = "https://api.honeycomb.io";
 
 const allowedHoneycombApiOrigins = new Set([defaultHoneycombApiBaseUrl, "https://api.eu1.honeycomb.io"]);
 
@@ -57,7 +57,6 @@ export async function validateHoneycombCredential(
   options: { fetcher: typeof fetch; signal?: AbortSignal },
 ): Promise<{
   profile: { accountId: string; displayName: string };
-  grantedScopes: string[];
   metadata: Record<string, unknown>;
 }> {
   const apiBaseUrl = resolveHoneycombApiBaseUrl({ values: input.values });
@@ -79,7 +78,6 @@ export async function validateHoneycombCredential(
       accountId: authorization.id || teamName || "honeycomb_api_key",
       displayName: [teamName, environmentName].filter(Boolean).join(" / ") || "Honeycomb API Key",
     },
-    grantedScopes: [],
     metadata: compactObject({
       apiBaseUrl,
       keyId: authorization.id,
@@ -393,7 +391,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return optionalRecord(value) !== undefined;
 }
 
-export function normalizeHoneycombApiBaseUrl(value: string | undefined): string {
+function normalizeHoneycombApiBaseUrl(value: string | undefined): string {
   if (!value?.trim()) {
     return defaultHoneycombApiBaseUrl;
   }

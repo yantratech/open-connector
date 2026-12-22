@@ -13,22 +13,25 @@ import {
   requiredRecord,
   stringArray,
 } from "../../core/cast.ts";
-import { isAbortLikeError, providerUserAgent, ProviderRequestError } from "../provider-runtime.ts";
+import {
+  isAbortLikeError,
+  providerUserAgent,
+  ProviderRequestError,
+  defaultProviderRequestTimeoutMs,
+} from "../provider-runtime.ts";
 
 export {
   compactObject,
   optionalBoolean,
-  optionalIntegerLike as asOptionalInteger,
   optionalRecord as asOptionalObject,
   pickOptionalBoolean,
   pickOptionalInteger,
   pickOptionalString,
 };
 
-export type GoogleQueryValue = string | readonly string[] | undefined;
+type GoogleQueryValue = string | readonly string[] | undefined;
 
 const service = "googlesheets";
-const googleDefaultRequestTimeoutMs = 30_000;
 
 export async function googleJsonRequest<T>(
   url: string,
@@ -48,7 +51,7 @@ export async function googleJsonRequest<T>(
   return (await response.json()) as T;
 }
 
-export async function googleRequest(
+async function googleRequest(
   url: string,
   input: {
     accessToken: string;
@@ -76,7 +79,7 @@ export async function googleRequest(
   }
 
   const headers = {
-    authorization: `Bearer ${input.accessToken}`,
+    "authorization": `Bearer ${input.accessToken}`,
     "user-agent": providerUserAgent,
     ...(input.headers ?? {}),
   };
@@ -101,7 +104,7 @@ export async function googleRequest(
   };
   const response = await googleFetchWithTimeout(target.toString(), {
     fetcher: input.fetcher,
-    timeoutMs: input.timeoutMs ?? googleDefaultRequestTimeoutMs,
+    timeoutMs: input.timeoutMs ?? defaultProviderRequestTimeoutMs,
     init: requestInit,
   });
 
@@ -162,7 +165,7 @@ export function normalizeSpreadsheet(payload: Record<string, unknown>): Record<s
   };
 }
 
-export function normalizeSheet(payload: Record<string, unknown>): Partial<Record<string, unknown>> {
+function normalizeSheet(payload: Record<string, unknown>): Partial<Record<string, unknown>> {
   return compactUnknownObject({
     properties: normalizeSheetProperties(optionalRecord(payload.properties) ?? {}),
     data: Array.isArray(payload.data) ? payload.data.map((item) => asObject(item)) : undefined,
@@ -222,7 +225,7 @@ async function googleFetchWithTimeout(
     init?: RequestInit;
   },
 ): Promise<Response> {
-  const timeoutMs = input.timeoutMs ?? googleDefaultRequestTimeoutMs;
+  const timeoutMs = input.timeoutMs ?? defaultProviderRequestTimeoutMs;
   if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
     return input.fetcher(url, input.init);
   }

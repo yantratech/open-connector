@@ -54,6 +54,7 @@ const reviewFields = {
 export const drataVendorsActions: ActionDefinition[] = [
   {
     name: "create_vendor",
+    operationType: "write" as const,
     description: "Create a vendor in the compliance inventory.",
     inputSchema: s.object(
       "Create a vendor in the compliance inventory.",
@@ -64,6 +65,7 @@ export const drataVendorsActions: ActionDefinition[] = [
   },
   {
     name: "update_vendor",
+    operationType: "write" as const,
     description: "Change selected vendor fields, preserving other writable fields from the current record.",
     inputSchema: s.object(
       "Change selected vendor fields, preserving other writable fields from the current record.",
@@ -74,6 +76,7 @@ export const drataVendorsActions: ActionDefinition[] = [
   },
   {
     name: "archive_vendor",
+    operationType: "destructive" as const,
     description: "Archive a vendor while preserving its other writable fields.",
     inputSchema: s.object(
       "Archive a vendor while preserving its other writable fields.",
@@ -84,6 +87,7 @@ export const drataVendorsActions: ActionDefinition[] = [
   },
   {
     name: "bulk_update_vendors",
+    operationType: "write" as const,
     description:
       "Apply up to 50 vendor updates sequentially, reporting each success or failure. Changes to each vendor preserve unspecified writable fields.",
     inputSchema: s.object(
@@ -100,6 +104,7 @@ export const drataVendorsActions: ActionDefinition[] = [
   },
   {
     name: "create_asset",
+    operationType: "write" as const,
     description: "Create a physical or virtual asset.",
     inputSchema: s.object(
       "Create a physical or virtual asset.",
@@ -131,6 +136,7 @@ export const drataVendorsActions: ActionDefinition[] = [
   },
   {
     name: "create_vendor_security_review",
+    operationType: "write" as const,
     description:
       "Create a vendor security review. Only COMPLETED reviews count as past reviews; scheduled shells do not.",
     inputSchema: s.object(
@@ -142,6 +148,7 @@ export const drataVendorsActions: ActionDefinition[] = [
   },
   {
     name: "create_vendor_security_review_with_file",
+    operationType: "write" as const,
     description:
       "Create a vendor security review with a transit file attachment. Only COMPLETED reviews count as past reviews.",
     inputSchema: s.object(
@@ -178,6 +185,7 @@ export const drataVendorsActions: ActionDefinition[] = [
   },
   {
     name: "list_vendor_security_reviews",
+    operationType: "read" as const,
     description:
       "List vendor security reviews. NOT_YET_STARTED and NOT_REQUIRED records are pending shells, not completed reviews.",
     inputSchema: s.object(
@@ -195,6 +203,7 @@ export const drataVendorsActions: ActionDefinition[] = [
   },
   {
     name: "get_vendor_security_review",
+    operationType: "read" as const,
     description: "Get one vendor security review.",
     inputSchema: s.object(
       "Get one vendor security review.",
@@ -205,6 +214,7 @@ export const drataVendorsActions: ActionDefinition[] = [
   },
   {
     name: "list_security_review_actions",
+    operationType: "read" as const,
     description: "Read the available actions and history for a vendor security review.",
     inputSchema: s.object(
       "Read the available actions and history for a vendor security review.",
@@ -215,6 +225,7 @@ export const drataVendorsActions: ActionDefinition[] = [
   },
   {
     name: "list_security_review_questionnaires",
+    operationType: "read" as const,
     description: "Read questionnaires attached to a vendor security review.",
     inputSchema: s.object(
       "Read questionnaires attached to a vendor security review.",
@@ -225,6 +236,7 @@ export const drataVendorsActions: ActionDefinition[] = [
   },
   {
     name: "send_vendor_questionnaire",
+    operationType: "write" as const,
     description:
       "Send a real questionnaire email to a vendor. This cannot be unsent; require the user to approve the vendor, recipient and message before executing.",
     inputSchema: s.object(
@@ -236,6 +248,7 @@ export const drataVendorsActions: ActionDefinition[] = [
   },
   {
     name: "list_vendor_questionnaires",
+    operationType: "read" as const,
     description: "List vendor questionnaires. An empty collection alone does not prove the vendor exists.",
     inputSchema: s.object(
       "List vendor questionnaires. An empty collection alone does not prove the vendor exists.",
@@ -246,6 +259,7 @@ export const drataVendorsActions: ActionDefinition[] = [
   },
   {
     name: "get_vendor_questionnaire",
+    operationType: "read" as const,
     description: "Get one vendor questionnaire and its send status.",
     inputSchema: s.object(
       "Get one vendor questionnaire and its send status.",
@@ -256,6 +270,7 @@ export const drataVendorsActions: ActionDefinition[] = [
   },
   {
     name: "get_vendor_questionnaire_answers",
+    operationType: "read" as const,
     description: "Read a vendor's questionnaire answers.",
     inputSchema: s.object(
       "Read a vendor's questionnaire answers.",
@@ -266,6 +281,7 @@ export const drataVendorsActions: ActionDefinition[] = [
   },
   {
     name: "create_vendor_type",
+    operationType: "write" as const,
     description: "Create a vendor type.",
     inputSchema: s.object(
       "Create a vendor type.",
@@ -276,6 +292,7 @@ export const drataVendorsActions: ActionDefinition[] = [
   },
   {
     name: "list_vendor_types",
+    operationType: "read" as const,
     description: "List configured vendor types.",
     inputSchema: s.object("List configured vendor types.", { ...drataPageProperties }, { required: [] }),
     outputSchema: drataPageOutput,

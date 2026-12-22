@@ -18,8 +18,8 @@ describe("Kandji management workflows", () => {
     const body = init.body as URLSearchParams;
     expect(new Headers(init.headers).get("content-type")).toBe("application/x-www-form-urlencoded");
     expect(Object.fromEntries(body)).toEqual({
-      name: "Engineering",
-      type: "map",
+      "name": "Engineering",
+      "type": "map",
       "source.type": "template",
       "source.id": "3",
       "enrollment_code.is_active": "true",

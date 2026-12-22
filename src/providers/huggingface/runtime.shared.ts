@@ -1,4 +1,5 @@
-import type { BearerProviderContext, ProviderFetch } from "../provider-runtime.ts";
+import type { BearerProviderContext } from "../provider-executors.ts";
+import type { ProviderFetch } from "../provider-runtime.ts";
 
 import {
   compactObject,
@@ -15,12 +16,16 @@ import {
   setSearchParams,
 } from "../provider-runtime.ts";
 
-export const huggingfaceUserinfoUrl = "https://huggingface.co/oauth/userinfo";
-export const huggingfaceWhoamiUrl = "https://huggingface.co/api/whoami-v2";
-export const huggingfaceHubModelsUrl = "https://huggingface.co/api/models";
-export const huggingfaceChatCompletionsUrl = "https://router.huggingface.co/v1/chat/completions";
-export const huggingfaceInferenceBaseUrl = "https://router.huggingface.co/hf-inference/models";
-export const huggingfaceDefaultEmbeddingModel = "sentence-transformers/all-MiniLM-L6-v2";
+const huggingfaceUserinfoUrl = "https://huggingface.co/oauth/userinfo";
+const huggingfaceWhoamiUrl = "https://huggingface.co/api/whoami-v2";
+const huggingfaceHubModelsUrl = "https://huggingface.co/api/models";
+const huggingfaceChatCompletionsUrl = "https://router.huggingface.co/v1/chat/completions";
+const huggingfaceInferenceBaseUrl = "https://router.huggingface.co/hf-inference/models";
+const huggingfaceDefaultEmbeddingModel = "sentence-transformers/all-MiniLM-L6-v2";
+
+// Long completions and large embedding batches routinely exceed the shared
+// 30 s provider default.
+const inferenceRequestTimeoutMs = 300_000;
 
 export interface HuggingfaceActionContext extends BearerProviderContext {
   authType: "oauth2" | "api_key";
@@ -46,6 +51,7 @@ interface HuggingfaceRequestJsonInput {
   body?: Record<string, unknown>;
   query?: Record<string, string | number | boolean | undefined>;
   mode?: "validate" | "execute";
+  timeoutMs?: number;
 }
 
 export async function readHuggingfaceCurrentUser(context: HuggingfaceActionContext): Promise<HuggingfaceCurrentUser> {
@@ -99,6 +105,7 @@ export async function generateHuggingfaceChatCompletion(
     ...context,
     url: huggingfaceChatCompletionsUrl,
     method: "POST",
+    timeoutMs: inferenceRequestTimeoutMs,
     body: compactObject(input),
   });
 
@@ -114,6 +121,7 @@ export async function generateHuggingfaceEmbeddings(
     ...context,
     url: `${huggingfaceInferenceBaseUrl}/${model}`,
     method: "POST",
+    timeoutMs: inferenceRequestTimeoutMs,
     body: {
       inputs: requireProviderArray(input.inputs, "huggingface embedding inputs").map((item) => String(item)),
     },
@@ -136,14 +144,14 @@ export async function huggingfaceRequestJson<T>(input: HuggingfaceRequestJsonInp
     ),
   );
 
-  const timeout = createProviderTimeout(input.signal);
+  const timeout = createProviderTimeout(input.signal, input.timeoutMs);
   let response: Response;
   try {
     response = await input.fetcher(url.toString(), {
       method: input.method ?? (input.body ? "POST" : "GET"),
       headers: compactObject({
-        accept: "application/json",
-        authorization: `${input.tokenType ?? "Bearer"} ${input.accessToken}`,
+        "accept": "application/json",
+        "authorization": `${input.tokenType ?? "Bearer"} ${input.accessToken}`,
         "content-type": input.body ? "application/json" : undefined,
         "user-agent": providerUserAgent,
       }) as HeadersInit,
@@ -174,7 +182,7 @@ export async function huggingfaceRequestJson<T>(input: HuggingfaceRequestJsonInp
   return payload as T;
 }
 
-export function normalizeHuggingfaceModelSummary(payload: Record<string, unknown>): Record<string, unknown> {
+function normalizeHuggingfaceModelSummary(payload: Record<string, unknown>): Record<string, unknown> {
   return compactObject({
     id: requireProviderString(payload.id, "huggingface model id"),
     author: optionalString(payload.author),
@@ -189,7 +197,7 @@ export function normalizeHuggingfaceModelSummary(payload: Record<string, unknown
   });
 }
 
-export function normalizeHuggingfaceModelInfo(payload: Record<string, unknown>): Record<string, unknown> {
+function normalizeHuggingfaceModelInfo(payload: Record<string, unknown>): Record<string, unknown> {
   const summary = normalizeHuggingfaceModelSummary(payload);
 
   return compactObject({
@@ -210,7 +218,7 @@ export function normalizeHuggingfaceModelInfo(payload: Record<string, unknown>):
   });
 }
 
-export function normalizeHuggingfaceError(
+function normalizeHuggingfaceError(
   response: Response,
   payload: unknown,
   mode: "validate" | "execute",
@@ -225,7 +233,7 @@ export function normalizeHuggingfaceError(
   return new ProviderRequestError(response.status, message, payload);
 }
 
-export function readHuggingfaceErrorMessage(
+function readHuggingfaceErrorMessage(
   payload: unknown,
   status: number,
   fallback = `Hugging Face request failed with HTTP ${status}`,
@@ -253,7 +261,7 @@ export function readHuggingfaceErrorMessage(
   );
 }
 
-export async function readJsonResponse(response: Response): Promise<unknown> {
+async function readJsonResponse(response: Response): Promise<unknown> {
   try {
     return (await response.json()) as unknown;
   } catch {

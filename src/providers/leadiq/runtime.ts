@@ -1,9 +1,14 @@
-import type { ApiKeyActionRequest, ProviderActionHandlers } from "../provider-runtime.ts";
+import type { ApiKeyActionRequest, ProviderActionHandlers } from "../provider-executors.ts";
 
 import { optionalRecord, optionalString, requiredRecord } from "../../core/cast.ts";
-import { ProviderRequestError, providerUserAgent } from "../provider-runtime.ts";
+import {
+  ProviderRequestError,
+  providerUserAgent,
+  providerInputError,
+  providerResponseError,
+} from "../provider-runtime.ts";
 
-export interface LeadiqCredentialCheck {
+interface LeadiqCredentialCheck {
   providerAccountId?: string;
   accountLabel: string;
   providerScopes: string[];
@@ -11,7 +16,7 @@ export interface LeadiqCredentialCheck {
 }
 
 export const leadiqApiBaseUrl = "https://api.leadiq.com";
-export const leadiqGraphqlPath = "/graphql";
+const leadiqGraphqlPath = "/graphql";
 
 type LeadiqRequestPhase = "validate" | "execute";
 type LeadiqActionHandler = (input: ApiKeyActionRequest, fetcher: typeof fetch) => Promise<unknown>;
@@ -161,7 +166,7 @@ function requireAdvancedSearchFilter(input: Record<string, unknown>): void {
 
 function requireAnyStringField(input: Record<string, unknown>, fields: string[], message: string): void {
   if (!fields.some((field) => typeof input[field] === "string" && input[field].trim().length > 0)) {
-    throw new ProviderRequestError(400, message);
+    throw providerInputError(message);
   }
 }
 
@@ -185,7 +190,7 @@ export async function validateLeadiqCredential(
   };
 }
 
-export function requireLeadiqApiKey(input: { apiKey?: string }): string {
+function requireLeadiqApiKey(input: { apiKey?: string }): string {
   const apiKey = input.apiKey?.trim();
   if (!apiKey) {
     throw new ProviderRequestError(400, "leadiq api_key is required");
@@ -204,8 +209,8 @@ async function leadiqRequest(
     response = await fetcher(`${leadiqApiBaseUrl}${leadiqGraphqlPath}`, {
       method: "POST",
       headers: {
-        accept: "application/json",
-        authorization: `Basic ${apiKey}`,
+        "accept": "application/json",
+        "authorization": `Basic ${apiKey}`,
         "content-type": "application/json",
         "user-agent": providerUserAgent,
       },
@@ -269,9 +274,9 @@ function mapLeadiqError(status: number, message: string, phase: LeadiqRequestPha
     return new ProviderRequestError(429, message);
   }
   if (status >= 400 && status < 500) {
-    return new ProviderRequestError(400, message);
+    return providerInputError(message);
   }
-  return new ProviderRequestError(502, message);
+  return providerResponseError(message);
 }
 
 function requireGraphqlObject(data: Record<string, unknown>, field: string) {

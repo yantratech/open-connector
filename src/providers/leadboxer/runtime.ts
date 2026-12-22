@@ -1,17 +1,18 @@
-import type { ApiKeyActionRequest, ProviderActionHandlers } from "../provider-runtime.ts";
+import type { ApiKeyActionRequest, ProviderActionHandlers } from "../provider-executors.ts";
 
 import { isIP } from "node:net";
 import { domainToASCII } from "node:url";
 import { optionalRecord, requiredString } from "../../core/cast.ts";
+import { getProviderActionHandler } from "../provider-executors.ts";
 import {
   createProviderTimeout,
-  getProviderActionHandler,
   ProviderRequestError,
   providerUserAgent,
   requiredResponseRecord,
+  providerInputError,
 } from "../provider-runtime.ts";
 
-export interface LeadboxerCredentialCheck {
+interface LeadboxerCredentialCheck {
   providerAccountId?: string;
   accountLabel: string;
   providerScopes: string[];
@@ -39,7 +40,7 @@ export async function validateLeadboxerCredential(
   fetcher: typeof fetch,
 ): Promise<LeadboxerCredentialCheck> {
   const payload = await requestLeadboxerJson({
-    apiKey: requiredString(input.apiKey, "apiKey", (message) => new ProviderRequestError(400, message)),
+    apiKey: requiredString(input.apiKey, "apiKey", providerInputError),
     path: leadboxerValidationEndpoint,
     fetcher,
     phase: "validate",
@@ -68,7 +69,7 @@ export async function executeLeadboxerAction(input: ApiKeyActionRequest, fetcher
   return handler(input, fetcher);
 }
 
-export function buildLeadboxerUrl(path: string, query: Record<string, string | undefined> = {}): URL {
+function buildLeadboxerUrl(path: string, query: Record<string, string | undefined> = {}): URL {
   const url = new URL(path, leadboxerApiBaseUrl);
   for (const [key, value] of Object.entries(query)) {
     if (value !== undefined) {
@@ -78,7 +79,7 @@ export function buildLeadboxerUrl(path: string, query: Record<string, string | u
   return url;
 }
 
-export async function requestLeadboxerJson(input: {
+async function requestLeadboxerJson(input: {
   apiKey: string;
   path: string;
   query?: Record<string, string | undefined>;
@@ -91,7 +92,7 @@ export async function requestLeadboxerJson(input: {
     const response = await input.fetcher(buildLeadboxerUrl(input.path, input.query), {
       method: "GET",
       headers: {
-        accept: "application/json",
+        "accept": "application/json",
         "user-agent": providerUserAgent,
         "x-api-key": input.apiKey,
       },
@@ -211,7 +212,7 @@ function createLeadboxerError(response: Response, payload: unknown, phase: Leadb
   }
 
   if (phase === "validate" && response.status >= 400 && response.status < 500) {
-    return new ProviderRequestError(400, message);
+    return providerInputError(message);
   }
 
   if (phase === "execute" && response.status === 401) {
@@ -223,7 +224,7 @@ function createLeadboxerError(response: Response, payload: unknown, phase: Leadb
   }
 
   if (phase === "execute" && (response.status === 400 || response.status === 404 || response.status === 409)) {
-    return new ProviderRequestError(400, message);
+    return providerInputError(message);
   }
 
   return new ProviderRequestError(response.status || 500, message);

@@ -13,6 +13,7 @@ import {
 export const drataPeopleActions: ActionDefinition[] = [
   {
     name: "list_personnel_v2",
+    operationType: "read" as const,
     description:
       "Read full personnel names, emails and compliance checks from the authoritative personnel directory. V2 ID-only records are enriched from V1.",
     inputSchema: s.object(
@@ -24,6 +25,7 @@ export const drataPeopleActions: ActionDefinition[] = [
   },
   {
     name: "update_personnel",
+    operationType: "write" as const,
     description: "Change a person's profile. Select exactly one personnelId or lookupEmail.",
     inputSchema: s.object(
       "Change a person's profile. Select exactly one personnelId or lookupEmail.",
@@ -41,6 +43,7 @@ export const drataPeopleActions: ActionDefinition[] = [
   },
   {
     name: "create_background_check",
+    operationType: "write" as const,
     description:
       "Record a background check from its result URL. Select exactly one userId, personnelId or lookupEmail; personnel IDs are resolved to user IDs.",
     inputSchema: s.object(
@@ -58,6 +61,7 @@ export const drataPeopleActions: ActionDefinition[] = [
   },
   {
     name: "list_personnel_devices",
+    operationType: "read" as const,
     description: "List devices for exactly one personnelId or lookupEmail.",
     inputSchema: s.object(
       "List devices for exactly one personnelId or lookupEmail.",
@@ -76,6 +80,7 @@ export const drataPeopleActions: ActionDefinition[] = [
   },
   {
     name: "list_monitoring_tests_v2",
+    operationType: "read" as const,
     description: "Read workspace-scoped testId values and distinct internal monitor IDs.",
     inputSchema: s.object(
       "Read workspace-scoped testId values and distinct internal monitor IDs.",
@@ -86,6 +91,7 @@ export const drataPeopleActions: ActionDefinition[] = [
   },
   {
     name: "list_monitoring_test_failures",
+    operationType: "read" as const,
     description: "Read live failures after resolving exactly one testId or monitorId within the workspace.",
     inputSchema: s.object(
       "Read live failures after resolving exactly one testId or monitorId within the workspace.",
@@ -96,6 +102,7 @@ export const drataPeopleActions: ActionDefinition[] = [
   },
   {
     name: "list_events_v2",
+    operationType: "read" as const,
     description: "Read the latest activity events with optional date and category filters.",
     inputSchema: s.object(
       "Read the latest activity events with optional date and category filters.",
@@ -106,6 +113,7 @@ export const drataPeopleActions: ActionDefinition[] = [
   },
   {
     name: "get_recent_events",
+    operationType: "read" as const,
     description: "Read up to 50 recent activity events.",
     inputSchema: s.object(
       "Read up to 50 recent activity events.",
@@ -116,6 +124,7 @@ export const drataPeopleActions: ActionDefinition[] = [
   },
   {
     name: "list_connections",
+    operationType: "read" as const,
     description: "List integration connections and their authorization/health metadata.",
     inputSchema: s.object(
       "List integration connections and their authorization/health metadata.",
@@ -126,6 +135,7 @@ export const drataPeopleActions: ActionDefinition[] = [
   },
   {
     name: "search_vendors",
+    operationType: "read" as const,
     description: "Find vendors by case-insensitive name substring.",
     inputSchema: s.object(
       "Find vendors by case-insensitive name substring.",

@@ -5,25 +5,28 @@ import type {
   ProviderExecutors,
   ProviderProxyExecutor,
 } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
 import type { ProviderFetch } from "../provider-runtime.ts";
 
 import { Buffer } from "node:buffer";
 import { createHmac } from "node:crypto";
 import { optionalRecord, optionalScalarString, optionalString } from "../../core/cast.ts";
+import { requireCustomCredential } from "../provider-credentials.ts";
+import { defineProviderExecutors } from "../provider-executors.ts";
 import {
-  createProviderFetch,
   createProviderProxyUrl,
-  defineProviderExecutors,
   normalizeProviderProxyEndpoint,
   normalizeProviderProxyHeaders,
-  ProviderRequestError,
-  providerUserAgent,
   readProviderProxyErrorMessage,
   readProviderProxyResponse,
-  requireCustomCredential,
-  requiredInputString,
   toProviderProxyError,
+} from "../provider-proxy.ts";
+import {
+  createProviderFetch,
+  isAbortLikeError,
+  ProviderRequestError,
+  providerUserAgent,
+  requiredInputString,
 } from "../provider-runtime.ts";
 
 const service = "mopinion";
@@ -51,7 +54,7 @@ interface MopinionCollectionPayload {
   meta: Record<string, unknown> | null;
 }
 
-export const mopinionActionHandlers: ProviderActionHandlers<"mopinion", MopinionActionHandler> = {
+const mopinionActionHandlers: ProviderActionHandlers<"mopinion", MopinionActionHandler> = {
   async get_account(_input, context): Promise<unknown> {
     return {
       account: await requestMopinionJson({
@@ -265,7 +268,6 @@ export const credentialValidators: CredentialValidators = {
         accountId: `mopinion:${credentials.publicKey}`,
         displayName: accountName,
       },
-      grantedScopes: [],
       metadata: {
         accountName: optionalString(account.name),
         package: optionalString(account.package),
@@ -312,8 +314,8 @@ async function requestMopinionJson(input: {
     response = await input.fetcher(url, {
       method: "GET",
       headers: {
-        accept: "application/json",
-        version: mopinionApiVersion,
+        "accept": "application/json",
+        "version": mopinionApiVersion,
         "user-agent": providerUserAgent,
         "x-auth-token": createMopinionAuthToken({
           ...input.credentials,
@@ -324,7 +326,7 @@ async function requestMopinionJson(input: {
     });
   } catch (error) {
     throw new ProviderRequestError(
-      error instanceof DOMException && error.name === "AbortError" ? 504 : 502,
+      isAbortLikeError(error) ? 504 : 502,
       error instanceof Error ? error.message : "Mopinion request failed",
     );
   }

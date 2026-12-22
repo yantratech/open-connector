@@ -30,6 +30,7 @@ const details = {
 export const drataEvidenceActions: ActionDefinition[] = [
   {
     name: "create_evidence_library_item",
+    operationType: "write" as const,
     description:
       "Create evidence from exactly one file, URL or ticket URL. Artifact uploads require ownerId, filedAt and renewalScheduleType.",
     inputSchema: s.object(
@@ -40,6 +41,7 @@ export const drataEvidenceActions: ActionDefinition[] = [
   },
   {
     name: "update_evidence_library_item",
+    operationType: "write" as const,
     description:
       "Update evidence metadata or replace its artifact. Omitted renewal settings are preserved. Supply at most one artifact source.",
     inputSchema: s.object(
@@ -50,6 +52,7 @@ export const drataEvidenceActions: ActionDefinition[] = [
   },
   {
     name: "fulfil_templated_evidence",
+    operationType: "write" as const,
     description:
       "Attach an artifact to templated evidence without changing the template's name or description. Requires exactly one artifact source.",
     inputSchema: s.object(
@@ -60,12 +63,14 @@ export const drataEvidenceActions: ActionDefinition[] = [
   },
   {
     name: "delete_evidence_library_item",
+    operationType: "destructive" as const,
     description: "Permanently delete an evidence-library item.",
     inputSchema: s.requiredObject("Evidence to delete.", { workspaceId, itemId: id }),
     outputSchema: drataRecordOutput,
   },
   {
     name: "get_evidence_library_item",
+    operationType: "read" as const,
     description: "Get one evidence-library item.",
     inputSchema: s.object(
       { workspaceId, itemId: id, expand: s.array(s.string()) },
@@ -75,6 +80,7 @@ export const drataEvidenceActions: ActionDefinition[] = [
   },
   {
     name: "get_evidence_library_version",
+    operationType: "read" as const,
     description: "Get a historical evidence-library version.",
     inputSchema: s.object(
       { workspaceId, itemId: id, versionId: id, expand: s.array(s.string()) },
@@ -84,6 +90,7 @@ export const drataEvidenceActions: ActionDefinition[] = [
   },
   {
     name: "list_external_evidence",
+    operationType: "read" as const,
     description:
       "List external uploads attached to a control. An empty collection alone does not prove the control exists.",
     inputSchema: s.object(
@@ -100,6 +107,7 @@ export const drataEvidenceActions: ActionDefinition[] = [
   },
   {
     name: "create_control_external_evidence",
+    operationType: "write" as const,
     description: "Attach external evidence to a control from exactly one transit file or URL.",
     inputSchema: s.object(
       {
@@ -119,30 +127,35 @@ export const drataEvidenceActions: ActionDefinition[] = [
   },
   {
     name: "get_external_evidence_download_url",
+    operationType: "read" as const,
     description: "Get a short-lived signed URL for one external evidence item.",
     inputSchema: s.requiredObject("Evidence to download.", { evidenceId: id }),
     outputSchema: drataRecordOutput,
   },
   {
     name: "delete_external_evidence",
+    operationType: "destructive" as const,
     description: "Permanently delete an external evidence upload.",
     inputSchema: s.requiredObject("Evidence to delete.", { evidenceId: id }),
     outputSchema: drataRecordOutput,
   },
   {
     name: "upload_risk_document",
+    operationType: "write" as const,
     description: "Upload a transit file as a risk document.",
     inputSchema: s.requiredObject("The risk document.", { riskRegisterId: id, riskId: id, file: s.transitFile() }),
     outputSchema: s.unknown("The document upload response."),
   },
   {
     name: "upload_vendor_document",
+    operationType: "write" as const,
     description: "Upload a transit file to a vendor's document collection.",
     inputSchema: s.requiredObject("The vendor document.", { vendorId: id, file: s.transitFile() }),
     outputSchema: s.unknown("The document upload response."),
   },
   {
     name: "upload_user_document",
+    operationType: "write" as const,
     description: "Upload a compliance document for a user. Use the user ID, not the personnel ID.",
     inputSchema: s.requiredObject("The user document.", {
       userId: id,
@@ -153,6 +166,7 @@ export const drataEvidenceActions: ActionDefinition[] = [
   },
   {
     name: "upload_offboarding_document",
+    operationType: "write" as const,
     description: "Upload evidence of a user's offboarding.",
     inputSchema: s.requiredObject("The offboarding document.", { userId: id, file: s.transitFile() }),
     outputSchema: s.unknown("The document upload response."),

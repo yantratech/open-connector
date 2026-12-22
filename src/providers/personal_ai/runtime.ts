@@ -1,6 +1,5 @@
 import type { CredentialValidationResult, ProviderExecutors } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
-import type { ApiKeyProviderContext } from "../provider-runtime.ts";
+import type { ProviderActionHandlers, ApiKeyProviderContext } from "../provider-executors.ts";
 
 import {
   compactObject,
@@ -10,7 +9,13 @@ import {
   optionalRecord,
   optionalString,
 } from "../../core/cast.ts";
-import { defineApiKeyProviderExecutors, ProviderRequestError, providerUserAgent } from "../provider-runtime.ts";
+import { defineApiKeyProviderExecutors } from "../provider-executors.ts";
+import {
+  runProviderRequest,
+  readProviderErrorTextBody,
+  ProviderRequestError,
+  providerUserAgent,
+} from "../provider-runtime.ts";
 
 const personalAiApiBaseUrl = "https://api.personal.ai";
 
@@ -113,7 +118,6 @@ export async function validatePersonalAiCredential(
     profile: {
       accountId: domainName,
       displayName: domainName,
-      grantedScopes: [],
     },
     metadata: {
       domainName,
@@ -125,37 +129,30 @@ export async function validatePersonalAiCredential(
 
 async function requestPersonalAiJson(
   pathAndQuery: string,
-  context: Pick<ApiKeyProviderContext, "apiKey" | "fetcher" | "signal">,
+  context: ApiKeyProviderContext,
   request: {
     method: "POST";
     body: Record<string, unknown>;
   },
   mode: PersonalAiMode,
 ): Promise<unknown> {
-  let response: Response;
-  try {
-    response = await context.fetcher(buildPersonalAiUrl(pathAndQuery), {
+  return runProviderRequest({ signal: context.signal, label: "Personal AI" }, async (signal) => {
+    const response = await context.fetcher(buildPersonalAiUrl(pathAndQuery), {
       method: request.method,
       headers: personalAiHeaders(context.apiKey),
       body: JSON.stringify(request.body),
-      signal: context.signal,
+      signal,
     });
-  } catch (error) {
-    throw new ProviderRequestError(
-      502,
-      error instanceof Error ? `personal_ai request failed: ${error.message}` : "personal_ai request failed",
-    );
-  }
+    const payload = await readPersonalAiPayload(response, signal);
+    if (!response.ok) {
+      throw mapPersonalAiError(response, payload, mode);
+    }
+    if (payload === undefined || typeof payload === "string") {
+      throw new ProviderRequestError(502, "personal_ai returned invalid JSON");
+    }
 
-  const payload = await readPersonalAiPayload(response);
-  if (!response.ok) {
-    throw mapPersonalAiError(response, payload, mode);
-  }
-  if (payload === undefined || typeof payload === "string") {
-    throw new ProviderRequestError(502, "personal_ai returned invalid JSON");
-  }
-
-  return payload;
+    return payload;
+  });
 }
 
 function buildPersonalAiUrl(pathAndQuery: string): string {
@@ -165,7 +162,7 @@ function buildPersonalAiUrl(pathAndQuery: string): string {
 
 function personalAiHeaders(apiKey: string): Record<string, string> {
   return {
-    accept: "application/json",
+    "accept": "application/json",
     "content-type": "application/json",
     "user-agent": providerUserAgent,
     "x-api-key": apiKey,
@@ -302,8 +299,10 @@ function readMemoryItems(root: Record<string, unknown>): Array<Record<string, un
   });
 }
 
-async function readPersonalAiPayload(response: Response): Promise<unknown> {
-  const text = await response.text().catch(() => "");
+async function readPersonalAiPayload(response: Response, signal: AbortSignal): Promise<unknown> {
+  const text = response.ok
+    ? await response.text()
+    : await readProviderErrorTextBody(response, "personal_ai error response", signal);
   if (text.trim() === "") {
     return undefined;
   }

@@ -1,6 +1,6 @@
 import type { CredentialValidationResult } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
-import type { ApiKeyProviderContext } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
+import type { ApiKeyProviderContext } from "../provider-executors.ts";
 
 import { Buffer } from "node:buffer";
 import {
@@ -15,13 +15,13 @@ import {
 import { compactJson } from "../../core/request.ts";
 import { providerUserAgent, ProviderRequestError } from "../provider-runtime.ts";
 
-export const docmosisEnvironmentSummaryPath = "/environment/summary";
-export const docmosisEnvironmentReadyPath = "/environment/ready";
-export const docmosisListTemplatesPath = "/listTemplates";
-export const docmosisGetTemplateDetailsPath = "/getTemplateDetails";
-export const docmosisGetTemplateStructurePath = "/getTemplateStructure";
-export const docmosisRenderPath = "/render";
-export const docmosisApiBaseUrlPattern: RegExp = /(^|\.)dws4\.docmosis\.com$/i;
+const docmosisEnvironmentSummaryPath = "/environment/summary";
+const docmosisEnvironmentReadyPath = "/environment/ready";
+const docmosisListTemplatesPath = "/listTemplates";
+const docmosisGetTemplateDetailsPath = "/getTemplateDetails";
+const docmosisGetTemplateStructurePath = "/getTemplateStructure";
+const docmosisRenderPath = "/render";
+const docmosisApiBaseUrlPattern: RegExp = /(^|\.)dws4\.docmosis\.com$/i;
 
 type DocmosisRequestPhase = "validate" | "execute";
 
@@ -92,7 +92,6 @@ export async function validateDocmosisCredential(
       accountId: summary.environmentName ?? "docmosis-environment",
       displayName: summary.environmentName ?? "Docmosis Environment",
     },
-    grantedScopes: [],
     metadata: compactObject({
       apiBaseUrl,
       validationEndpoint: docmosisEnvironmentSummaryPath,
@@ -415,7 +414,7 @@ async function docmosisFetch(input: {
     return await input.fetcher(buildDocmosisUrl(input.apiBaseUrl, input.path), {
       method: "POST",
       headers: {
-        accept: "application/json",
+        "accept": "application/json",
         "content-type": "application/json",
         "user-agent": providerUserAgent,
       },

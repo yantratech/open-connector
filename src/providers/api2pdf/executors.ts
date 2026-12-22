@@ -1,13 +1,16 @@
-import type { CredentialValidators, ExecutionContext, ProviderExecutors } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
+import type {
+  CredentialValidators,
+  ExecutionContext,
+  ProviderExecutors,
+  ProviderProxyExecutor,
+} from "../../core/types.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
 
 import { compactObject, optionalBoolean, optionalNumber, optionalRecord, optionalString } from "../../core/cast.ts";
-import {
-  defineProviderExecutors,
-  providerUserAgent,
-  ProviderRequestError,
-  requireApiKeyCredential,
-} from "../provider-runtime.ts";
+import { requireApiKeyCredential } from "../provider-credentials.ts";
+import { defineProviderExecutors } from "../provider-executors.ts";
+import { defineProviderProxy } from "../provider-proxy.ts";
+import { providerUserAgent, ProviderRequestError } from "../provider-runtime.ts";
 
 const service = "api2pdf";
 const api2pdfApiBaseUrl = "https://v2.api2pdf.com";
@@ -24,7 +27,7 @@ interface Api2pdfActionContext {
 
 type Api2pdfActionHandler = (input: Record<string, unknown>, context: Api2pdfActionContext) => Promise<unknown>;
 
-export const api2pdfActionHandlers: ProviderActionHandlers<"api2pdf", Api2pdfActionHandler> = {
+const api2pdfActionHandlers: ProviderActionHandlers<"api2pdf", Api2pdfActionHandler> = {
   markdown_to_pdf(input, context) {
     return executeMarkdownToPdf(input, context);
   },
@@ -40,6 +43,16 @@ export const executors: ProviderExecutors = defineProviderExecutors<Api2pdfActio
       fetcher,
       signal: context.signal,
     };
+  },
+});
+
+export const proxy: ProviderProxyExecutor = defineProviderProxy({
+  service,
+  baseUrl: api2pdfApiBaseUrl,
+  auth: { type: "api_key_header", name: "Authorization" },
+  skipDnsValidation: true,
+  customizeRequest({ headers }) {
+    headers.set("accept", "application/json");
   },
 });
 
@@ -59,7 +72,6 @@ export const credentialValidators: CredentialValidators = {
         accountId: "api_key",
         displayName: "API2PDF API Key",
       },
-      grantedScopes: [],
       metadata: compactObject({
         apiBaseUrl: api2pdfApiBaseUrl,
         validationEndpoint: api2pdfBalancePath,
@@ -131,8 +143,8 @@ async function requestApi2pdfJson(input: {
 
 function api2pdfHeaders(apiKey: string, hasBody: boolean): Record<string, string> {
   const headers: Record<string, string> = {
-    accept: "application/json",
-    Authorization: apiKey,
+    "accept": "application/json",
+    "Authorization": apiKey,
     "user-agent": providerUserAgent,
   };
   if (hasBody) {

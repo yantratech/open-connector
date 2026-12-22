@@ -1,4 +1,4 @@
-import type { OAuthProviderContext } from "../provider-runtime.ts";
+import type { OAuthProviderContext } from "../provider-executors.ts";
 
 import { looseArray, optionalRecord, optionalString, recordOrEmpty } from "../../core/cast.ts";
 import { encodePathSegment, readBoundedResponseBytes } from "../../core/request.ts";
@@ -41,8 +41,8 @@ export async function xeroRequest(context: OAuthProviderContext, options: XeroRe
     for (const [key, value] of Object.entries(options.query ?? {}))
       if (value !== undefined) url.searchParams.set(key, value);
     const headers = new Headers({
-      authorization: `Bearer ${context.accessToken}`,
-      accept:
+      "authorization": `Bearer ${context.accessToken}`,
+      "accept":
         options.responseType === "file" ? (options.contentType ?? "application/octet-stream") : "application/json",
       "xero-api-package": "OpenConnector",
     });

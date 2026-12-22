@@ -8,6 +8,7 @@ const service = "jira";
 
 interface JiraActionSource {
   name: JiraActionName;
+  readonly operationType: ActionDefinition["operationType"];
   description: string;
   requiredScopes: string[];
   inputSchema: JsonSchema;
@@ -79,10 +80,47 @@ const comment = s.object(
   },
   { additionalProperties: true, description: "Jira comment." },
 );
+const attachment = s.object(
+  {
+    id: s.string({ description: "Jira attachment ID." }),
+    filename: s.string({ description: "Attachment filename." }),
+    mimeType: s.string({ description: "Attachment MIME type." }),
+    size: s.integer({ description: "Attachment size in bytes." }),
+    content: s.string({ description: "Jira attachment content URL." }),
+    created: s.string({ description: "Attachment creation timestamp." }),
+    raw: objectSchema,
+  },
+  { additionalProperties: true, description: "Jira issue attachment." },
+);
+const transitFileOutput = s.object(
+  {
+    fileId: s.string({ description: "Transit file identifier." }),
+    downloadUrl: s.string({ description: "Transit URL for downloading the stored attachment." }),
+    sizeBytes: s.integer({ description: "Downloaded attachment size in bytes." }),
+    name: s.string({ description: "Attachment filename." }),
+    mimeType: s.string({ description: "Attachment MIME type." }),
+  },
+  {
+    required: ["fileId", "downloadUrl", "sizeBytes", "name", "mimeType"],
+    description: "Completed transit file. Download bytes from downloadUrl; normal transit expiry applies.",
+  },
+);
+const transitFileInput = s.object(
+  {
+    fileId: s.string({ minLength: 1, description: "Transit file ID previously uploaded to the connector." }),
+    name: s.string({ minLength: 1, description: "Optional filename override for the uploaded attachment." }),
+    mimeType: s.string({ minLength: 1, description: "Optional MIME type override for the uploaded attachment." }),
+  },
+  {
+    required: ["fileId"],
+    description: "Transit file reference to upload as a Jira issue attachment.",
+  },
+);
 
 const actions: JiraActionSource[] = [
   action(
     "list_projects",
+    "read",
     "List Jira projects available to the connected Jira site.",
     jiraReadScopes,
     input({
@@ -94,6 +132,7 @@ const actions: JiraActionSource[] = [
   ),
   action(
     "get_project",
+    "read",
     "Get one Jira project by project ID or key.",
     jiraReadScopes,
     input(
@@ -107,6 +146,7 @@ const actions: JiraActionSource[] = [
   ),
   action(
     "search_issues",
+    "read",
     "Search Jira issues with JQL on the connected Jira site.",
     jiraReadScopes,
     input(
@@ -123,6 +163,7 @@ const actions: JiraActionSource[] = [
   ),
   action(
     "get_issue",
+    "read",
     "Get one Jira issue by issue ID or key.",
     jiraReadScopes,
     input(
@@ -137,6 +178,7 @@ const actions: JiraActionSource[] = [
   ),
   action(
     "create_issue",
+    "write",
     "Create a Jira issue and return the normalized issue detail.",
     jiraWriteScopes,
     input(
@@ -167,6 +209,7 @@ const actions: JiraActionSource[] = [
   ),
   action(
     "list_issue_comments",
+    "read",
     "List comments for one Jira issue.",
     jiraReadScopes,
     input(
@@ -182,6 +225,7 @@ const actions: JiraActionSource[] = [
   ),
   action(
     "add_comment",
+    "write",
     "Add a comment to one Jira issue.",
     jiraWriteScopes,
     input(
@@ -197,20 +241,68 @@ const actions: JiraActionSource[] = [
     ),
     object({ comment }),
   ),
+  action(
+    "download_attachment",
+    "read",
+    "Download a Jira attachment into a transit file for downstream processing.",
+    jiraReadScopes,
+    input(
+      {
+        attachmentId: s.string({ minLength: 1, description: "Jira attachment ID." }),
+        fileName: s.string({
+          minLength: 1,
+          description: "Optional filename override; defaults to the Jira attachment metadata filename.",
+        }),
+        mimeType: s.string({
+          minLength: 1,
+          description:
+            "Optional MIME type override; defaults to the Jira attachment metadata or response Content-Type.",
+        }),
+      },
+      ["attachmentId"],
+    ),
+    transitFileOutput,
+  ),
+  action(
+    "upload_attachment",
+    "write",
+    "Upload a file attachment to one Jira issue from a transit file reference or public file URL.",
+    jiraWriteScopes,
+    input(
+      {
+        issueIdOrKey: s.string({ minLength: 1, description: "Jira issue ID or key." }),
+        file: transitFileInput,
+        fileUrl: s.url("Public HTTP(S) URL of the file to download and attach to the Jira issue."),
+        fileName: s.string({
+          minLength: 1,
+          description: "Optional attachment filename override when uploading from file or fileUrl.",
+        }),
+        mimeType: s.string({
+          minLength: 1,
+          description: "Optional MIME type override when uploading from file or fileUrl.",
+        }),
+      },
+      ["issueIdOrKey"],
+    ),
+    object({ attachments: s.array(attachment) }),
+  ),
 ];
 
-export type JiraActionName =
+type JiraActionName =
   | "list_projects"
   | "get_project"
   | "search_issues"
   | "get_issue"
   | "create_issue"
   | "list_issue_comments"
-  | "add_comment";
+  | "add_comment"
+  | "download_attachment"
+  | "upload_attachment";
 
 export const jiraActions: ActionDefinition[] = actions.map((source) =>
   defineProviderAction(service, {
     name: source.name,
+    operationType: source.operationType,
     description: source.description,
     requiredScopes: source.requiredScopes,
     providerPermissions: source.requiredScopes,
@@ -221,12 +313,13 @@ export const jiraActions: ActionDefinition[] = actions.map((source) =>
 
 function action(
   name: JiraActionName,
+  operationType: ActionDefinition["operationType"],
   description: string,
   requiredScopes: string[],
   inputSchema: JsonSchema,
   outputSchema: JsonSchema,
 ): JiraActionSource {
-  return { name, description, requiredScopes, inputSchema, outputSchema };
+  return { name, operationType, description, requiredScopes, inputSchema, outputSchema };
 }
 
 function input(properties: Record<string, JsonSchema>, required: string[] = []): JsonSchema {

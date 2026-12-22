@@ -1,11 +1,10 @@
 import type { CredentialValidationResult } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
 
 import { compactObject, optionalRecord, optionalString } from "../../core/cast.ts";
-import { providerUserAgent, ProviderRequestError } from "../provider-runtime.ts";
+import { providerUserAgent, ProviderRequestError, defaultProviderRequestTimeoutMs } from "../provider-runtime.ts";
 
 export const agiledApiBaseUrl = "https://my.agiled.app/api/v1";
-export const agiledDefaultRequestTimeoutMs = 30_000;
 
 interface AgiledActionContext {
   apiKey: string;
@@ -97,7 +96,6 @@ export async function validateAgiledCredential(
       accountId: readOptionalId(firstUser?.id) ?? new URL(brand).hostname,
       displayName: accountLabel,
     },
-    grantedScopes: [],
     metadata: compactObject({
       apiBaseUrl: agiledApiBaseUrl,
       brand,
@@ -128,7 +126,7 @@ export function readAgiledBrand(extraFields: Record<string, unknown> | undefined
   }
 }
 
-export function readAgiledApiKey(apiKey: string | undefined): string {
+function readAgiledApiKey(apiKey: string | undefined): string {
   if (!apiKey) {
     throw new ProviderRequestError(400, "missing agiled API token");
   }
@@ -191,7 +189,7 @@ function buildRequestOptions(context: AgiledActionContext): AgiledRequestOptions
 }
 
 async function requestAgiledJson(path: string, options: AgiledRequestOptions): Promise<unknown> {
-  const timeoutSignal = AbortSignal.timeout(agiledDefaultRequestTimeoutMs);
+  const timeoutSignal = AbortSignal.timeout(defaultProviderRequestTimeoutMs);
   const signal = options.signal ? AbortSignal.any([options.signal, timeoutSignal]) : timeoutSignal;
 
   try {
@@ -236,9 +234,9 @@ function buildAgiledUrl(path: string, apiKey: string) {
 
 function buildAgiledHeaders(brand: string): HeadersInit {
   return {
-    accept: "application/json",
+    "accept": "application/json",
     "content-type": "application/json",
-    Brand: brand,
+    "Brand": brand,
     "user-agent": providerUserAgent,
   };
 }

@@ -1,21 +1,19 @@
 import type { CredentialValidationResult } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
-import type { ApiKeyProviderContext, ProviderFetch, ProviderRuntimeHandler } from "../provider-runtime.ts";
+import type { ProviderActionHandlers, ApiKeyProviderContext, ProviderRuntimeHandler } from "../provider-executors.ts";
+import type { ProviderFetch } from "../provider-runtime.ts";
 
 import { compactObject, optionalInteger, optionalNumber, optionalRecord, optionalString } from "../../core/cast.ts";
 import {
-  createProviderTimeout,
-  isAbortLikeError,
+  readProviderErrorTextBody,
+  runProviderRequest,
   providerUserAgent,
   ProviderRequestError,
 } from "../provider-runtime.ts";
 
-const eventzillaApiBaseUrl = "https://www.eventzillaapi.net/api/v2";
+export const eventzillaApiBaseUrl = "https://www.eventzillaapi.net/api/v2";
 const eventzillaValidationPath = "/users";
-const eventzillaDefaultTimeoutMs = 30_000;
 
 type EventzillaPhase = "validate" | "execute";
-type EventzillaContext = Pick<ApiKeyProviderContext, "apiKey" | "fetcher" | "signal">;
 type EventzillaActionHandler = ProviderRuntimeHandler<ApiKeyProviderContext>;
 
 interface EventzillaRequestInput {
@@ -189,7 +187,6 @@ export async function validateEventzillaCredential(
       accountId: firstUserId ? String(firstUserId) : "api_key",
       displayName: firstUserName || firstUserEmail || "Eventzilla API Key",
     },
-    grantedScopes: [],
     metadata: compactObject({
       apiBaseUrl: eventzillaApiBaseUrl,
       validationEndpoint: `${eventzillaValidationPath}?offset=0&limit=1`,
@@ -202,20 +199,19 @@ export async function validateEventzillaCredential(
 
 async function requestEventzillaJson(
   input: EventzillaRequestInput,
-  context: EventzillaContext,
+  context: ApiKeyProviderContext,
 ): Promise<Record<string, unknown>> {
-  const timeout = createProviderTimeout(context.signal, eventzillaDefaultTimeoutMs);
-  try {
+  return runProviderRequest({ label: "Eventzilla", signal: context.signal }, async (signal) => {
     const response = await context.fetcher(buildEventzillaUrl(input.path, input.query), {
       method: "GET",
       headers: {
-        accept: "application/json",
+        "accept": "application/json",
         "x-api-key": context.apiKey,
         "user-agent": providerUserAgent,
       },
-      signal: timeout.signal,
+      signal,
     });
-    const payload = await readEventzillaPayload(response);
+    const payload = await readEventzillaPayload(response, signal);
 
     if (!response.ok) {
       throw createEventzillaError(response.status, payload, input.phase);
@@ -226,25 +222,7 @@ async function requestEventzillaJson(
       throw new ProviderRequestError(502, "Eventzilla returned an invalid payload", payload);
     }
     return record;
-  } catch (error) {
-    if (error instanceof ProviderRequestError) {
-      throw error;
-    }
-    if (timeout.didTimeout() || isAbortLikeError(error)) {
-      throw new ProviderRequestError(
-        504,
-        `Eventzilla request timed out after ${Math.ceil(eventzillaDefaultTimeoutMs / 1000)} seconds`,
-        error,
-      );
-    }
-    throw new ProviderRequestError(
-      502,
-      error instanceof Error ? `Eventzilla request failed: ${error.message}` : "Eventzilla request failed",
-      error,
-    );
-  } finally {
-    timeout.cleanup();
-  }
+  });
 }
 
 function buildEventzillaUrl(path: string, query: Record<string, string | number | undefined>): string {
@@ -257,8 +235,10 @@ function buildEventzillaUrl(path: string, query: Record<string, string | number 
   return url.toString();
 }
 
-async function readEventzillaPayload(response: Response): Promise<unknown> {
-  const text = await response.text().catch(() => "");
+async function readEventzillaPayload(response: Response, signal: AbortSignal): Promise<unknown> {
+  const text = response.ok
+    ? await response.text()
+    : await readProviderErrorTextBody(response, "eventzilla error response", signal);
   if (!text.trim()) {
     return {};
   }

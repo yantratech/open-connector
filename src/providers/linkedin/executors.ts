@@ -1,23 +1,17 @@
 import type { CredentialValidators, ProviderExecutors, ProviderProxyExecutor } from "../../core/types.ts";
 
+import { requireOAuthCredential } from "../provider-credentials.ts";
+import { defineOAuthProviderExecutors } from "../provider-executors.ts";
 import {
-  createProviderFetch,
   createProviderProxyUrl,
-  defineOAuthProviderExecutors,
   normalizeProviderProxyHeaders,
-  ProviderRequestError,
-  providerUserAgent,
   readProviderProxyErrorMessage,
   readProviderProxyResponse,
-  requireOAuthCredential,
   toProviderProxyError,
-} from "../provider-runtime.ts";
-import {
-  linkedinActionHandlers,
-  linkedinApiBaseUrl,
-  linkedinApiVersion,
-  validateLinkedinCredential,
-} from "./runtime.ts";
+} from "../provider-proxy.ts";
+import { createProviderFetch, ProviderRequestError, providerUserAgent } from "../provider-runtime.ts";
+import { linkedinActionHandlers, linkedinApiBaseUrl, validateLinkedinCredential } from "./runtime.ts";
+import { linkedinApiVersion } from "./shared/runtime.ts";
 
 const service = "linkedin";
 const linkedinFetch = createProviderFetch({ skipDnsValidation: true });
@@ -51,7 +45,12 @@ export const proxy: ProviderProxyExecutor = async (input, context) => {
     const response = await linkedinFetch(url, init);
     if (!response.ok) {
       const text = await readProviderProxyErrorMessage(response, "");
-      throw new ProviderRequestError(response.status, text || `LinkedIn request failed with HTTP ${response.status}`);
+      throw new ProviderRequestError(
+        response.status,
+        text || `LinkedIn request failed with HTTP ${response.status}`,
+        undefined,
+        response.status === 401 || response.status === 403 ? "provider_error" : undefined,
+      );
     }
 
     return { ok: true, response: await readProviderProxyResponse(response) };

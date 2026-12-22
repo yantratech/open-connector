@@ -1,5 +1,5 @@
 import { optionalRecord, optionalString } from "../../core/cast.ts";
-import { ProviderRequestError } from "../provider-runtime.ts";
+import { ProviderRequestError, providerInputError } from "../provider-runtime.ts";
 
 export const dopplerApiBaseUrl = "https://api.doppler.com";
 
@@ -75,7 +75,7 @@ export async function dopplerRequestWithResponse(
   return { response, payload };
 }
 
-export async function readDopplerPayload(response: Response): Promise<unknown> {
+async function readDopplerPayload(response: Response): Promise<unknown> {
   if (response.status === 204) {
     return null;
   }
@@ -92,11 +92,7 @@ export async function readDopplerPayload(response: Response): Promise<unknown> {
   }
 }
 
-export function createDopplerError(
-  response: Response,
-  payload: unknown,
-  phase: DopplerRequestPhase,
-): ProviderRequestError {
+function createDopplerError(response: Response, payload: unknown, phase: DopplerRequestPhase): ProviderRequestError {
   const message = extractDopplerErrorMessage(payload) ?? response.statusText ?? "Doppler request failed";
 
   if (response.status === 429) {
@@ -104,7 +100,7 @@ export function createDopplerError(
   }
 
   if (phase === "validate" && (response.status === 401 || response.status === 403)) {
-    return new ProviderRequestError(400, message);
+    return providerInputError(message);
   }
 
   if (phase === "execute" && response.status === 401) {
@@ -112,7 +108,7 @@ export function createDopplerError(
   }
 
   if (response.status === 400 || response.status === 404) {
-    return new ProviderRequestError(400, message);
+    return providerInputError(message);
   }
 
   if (phase === "execute" && response.status === 403) {
@@ -122,7 +118,7 @@ export function createDopplerError(
   return new ProviderRequestError(response.status >= 500 ? 502 : response.status || 500, message);
 }
 
-export function extractDopplerErrorMessage(payload: unknown): string | undefined {
+function extractDopplerErrorMessage(payload: unknown): string | undefined {
   if (typeof payload === "string" && payload.trim() !== "") {
     return payload;
   }

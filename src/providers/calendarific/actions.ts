@@ -74,7 +74,9 @@ const holidaySchema = s.object("A normalized Calendarific holiday.", {
     "The holiday type list returned by Calendarific.",
     s.string("One holiday type returned by Calendarific."),
   ),
-  primaryType: s.nullableString("The first holiday type when available."),
+  primaryType: s.nullableString(
+    "The primary holiday type reported by Calendarific, falling back to the first type when absent.",
+  ),
   locations: s.nullableString("The locations string returned by Calendarific."),
   states: s.nullableString("The states string returned by Calendarific."),
   uuid: s.nullableString("The holiday UUID when requested and available."),
@@ -84,6 +86,7 @@ const holidaySchema = s.object("A normalized Calendarific holiday.", {
 export const calendarificActions: ActionDefinition[] = [
   defineProviderAction(service, {
     name: "list_supported_countries",
+    operationType: "read",
     description: "List countries currently supported by Calendarific.",
     requiredScopes: [],
     inputSchema: s.object("The input payload for listing Calendarific supported countries.", {}),
@@ -94,6 +97,7 @@ export const calendarificActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "list_supported_languages",
+    operationType: "read",
     description: "List languages currently supported by Calendarific.",
     requiredScopes: [],
     inputSchema: s.object("The input payload for listing Calendarific supported languages.", {}),
@@ -104,6 +108,7 @@ export const calendarificActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "get_holidays",
+    operationType: "read",
     description: "List Calendarific holidays for a given country and year with optional filters.",
     requiredScopes: [],
     inputSchema: s.object(

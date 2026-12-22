@@ -6,6 +6,7 @@ import { defineProviderAction } from "../../core/provider-definition.ts";
 export const xeroAccountingReadActions: ActionDefinition[] = [
   {
     name: "list_aged_payables_by_contact",
+    operationType: "read" as const,
     description: "List aged payables by contact. Preserves all report headings, comparison columns and nested rows.",
     requiredScopes: ["accounting.reports.aged.read"],
     inputSchema: s.object(
@@ -24,6 +25,7 @@ export const xeroAccountingReadActions: ActionDefinition[] = [
   },
   {
     name: "list_aged_receivables_by_contact",
+    operationType: "read" as const,
     description: "List aged receivables by contact. Preserves all report headings, comparison columns and nested rows.",
     requiredScopes: ["accounting.reports.aged.read"],
     inputSchema: s.object(
@@ -42,6 +44,7 @@ export const xeroAccountingReadActions: ActionDefinition[] = [
   },
   {
     name: "list_bank_summary",
+    operationType: "read" as const,
     description: "List bank summary. Preserves all report headings, comparison columns and nested rows.",
     requiredScopes: ["accounting.reports.banksummary.read"],
     inputSchema: s.object(
@@ -58,6 +61,7 @@ export const xeroAccountingReadActions: ActionDefinition[] = [
   },
   {
     name: "list_bank_transfers",
+    operationType: "read" as const,
     description: "List bank transfers. Returns the upstream resource envelope with all available fields.",
     requiredScopes: ["accounting.banktransactions.read"],
     inputSchema: s.object(
@@ -75,6 +79,7 @@ export const xeroAccountingReadActions: ActionDefinition[] = [
   },
   {
     name: "list_branding_themes",
+    operationType: "read" as const,
     description: "List branding themes. Returns the upstream resource envelope with all available fields.",
     requiredScopes: ["accounting.settings.read"],
     inputSchema: s.object({ tenant_id: s.uuid("The connected organisation ID.") }, { required: [] }),
@@ -84,6 +89,7 @@ export const xeroAccountingReadActions: ActionDefinition[] = [
   },
   {
     name: "list_budget_summary",
+    operationType: "read" as const,
     description: "List budget summary. Preserves all report headings, comparison columns and nested rows.",
     requiredScopes: ["accounting.reports.budgetsummary.read"],
     inputSchema: s.object(
@@ -101,6 +107,7 @@ export const xeroAccountingReadActions: ActionDefinition[] = [
   },
   {
     name: "list_budgets",
+    operationType: "read" as const,
     description: "List budgets. Returns the upstream resource envelope with all available fields.",
     requiredScopes: ["accounting.budgets.read"],
     inputSchema: s.object(
@@ -118,6 +125,7 @@ export const xeroAccountingReadActions: ActionDefinition[] = [
   },
   {
     name: "list_contact_groups",
+    operationType: "read" as const,
     description: "List contact groups. Returns the upstream resource envelope with all available fields.",
     requiredScopes: ["accounting.contacts.read"],
     inputSchema: s.object(
@@ -134,6 +142,7 @@ export const xeroAccountingReadActions: ActionDefinition[] = [
   },
   {
     name: "list_credit_notes",
+    operationType: "read" as const,
     description: "List credit notes. Returns the upstream resource envelope with all available fields.",
     requiredScopes: ["accounting.invoices.read"],
     inputSchema: s.object(
@@ -153,6 +162,7 @@ export const xeroAccountingReadActions: ActionDefinition[] = [
   },
   {
     name: "list_currencies",
+    operationType: "read" as const,
     description: "List currencies. Returns the upstream resource envelope with all available fields.",
     requiredScopes: ["accounting.settings.read"],
     inputSchema: s.object(
@@ -169,6 +179,7 @@ export const xeroAccountingReadActions: ActionDefinition[] = [
   },
   {
     name: "list_executive_summary",
+    operationType: "read" as const,
     description: "List executive summary. Preserves all report headings, comparison columns and nested rows.",
     requiredScopes: ["accounting.reports.executivesummary.read"],
     inputSchema: s.object(
@@ -181,6 +192,7 @@ export const xeroAccountingReadActions: ActionDefinition[] = [
   },
   {
     name: "list_linked_transactions",
+    operationType: "read" as const,
     description: "List linked transactions. Returns the upstream resource envelope with all available fields.",
     requiredScopes: ["accounting.invoices.read"],
     inputSchema: s.object(
@@ -201,6 +213,7 @@ export const xeroAccountingReadActions: ActionDefinition[] = [
   },
   {
     name: "list_manual_journals",
+    operationType: "read" as const,
     description: "List manual journals. Returns the upstream resource envelope with all available fields.",
     requiredScopes: ["accounting.manualjournals.read"],
     inputSchema: s.object(
@@ -219,6 +232,7 @@ export const xeroAccountingReadActions: ActionDefinition[] = [
   },
   {
     name: "list_overpayments",
+    operationType: "read" as const,
     description: "List overpayments. Returns the upstream resource envelope with all available fields.",
     requiredScopes: ["accounting.payments.read"],
     inputSchema: s.object(
@@ -239,6 +253,7 @@ export const xeroAccountingReadActions: ActionDefinition[] = [
   },
   {
     name: "list_prepayments",
+    operationType: "read" as const,
     description: "List prepayments. Returns the upstream resource envelope with all available fields.",
     requiredScopes: ["accounting.payments.read"],
     inputSchema: s.object(
@@ -260,6 +275,7 @@ export const xeroAccountingReadActions: ActionDefinition[] = [
   },
   {
     name: "list_profit_and_loss_with_tracking",
+    operationType: "read" as const,
     description:
       "List profit and loss with tracking. Preserves all report headings, comparison columns and nested rows.",
     requiredScopes: ["accounting.reports.profitandloss.read"],
@@ -285,6 +301,7 @@ export const xeroAccountingReadActions: ActionDefinition[] = [
   },
   {
     name: "list_repeating_invoices",
+    operationType: "read" as const,
     description: "List repeating invoices. Returns the upstream resource envelope with all available fields.",
     requiredScopes: ["accounting.invoices.read"],
     inputSchema: s.object(
@@ -301,6 +318,7 @@ export const xeroAccountingReadActions: ActionDefinition[] = [
   },
   {
     name: "list_trial_balance",
+    operationType: "read" as const,
     description: "List trial balance. Preserves all report headings, comparison columns and nested rows.",
     requiredScopes: ["accounting.reports.trialbalance.read"],
     inputSchema: s.object(
@@ -317,6 +335,7 @@ export const xeroAccountingReadActions: ActionDefinition[] = [
   },
   {
     name: "list_users",
+    operationType: "read" as const,
     description: "List users. Returns the upstream resource envelope with all available fields.",
     requiredScopes: ["accounting.settings.read"],
     inputSchema: s.object(
@@ -333,6 +352,7 @@ export const xeroAccountingReadActions: ActionDefinition[] = [
   },
   {
     name: "get_bank_transaction_history",
+    operationType: "read" as const,
     description: "Get bank transaction history. An empty history does not prove the parent exists.",
     requiredScopes: ["accounting.banktransactions.read"],
     inputSchema: s.object(
@@ -348,6 +368,7 @@ export const xeroAccountingReadActions: ActionDefinition[] = [
   },
   {
     name: "get_bank_transfer",
+    operationType: "read" as const,
     description: "Get bank transfer. Returns the upstream resource envelope with all available fields.",
     requiredScopes: ["accounting.banktransactions.read"],
     inputSchema: s.object(
@@ -360,6 +381,7 @@ export const xeroAccountingReadActions: ActionDefinition[] = [
   },
   {
     name: "get_budget",
+    operationType: "read" as const,
     description: "Get budget. Returns the upstream resource envelope with all available fields.",
     requiredScopes: ["accounting.budgets.read"],
     inputSchema: s.object(
@@ -377,6 +399,7 @@ export const xeroAccountingReadActions: ActionDefinition[] = [
   },
   {
     name: "get_contact_history",
+    operationType: "read" as const,
     description: "Get contact history. An empty history does not prove the parent exists.",
     requiredScopes: ["accounting.contacts.read"],
     inputSchema: s.object(
@@ -389,6 +412,7 @@ export const xeroAccountingReadActions: ActionDefinition[] = [
   },
   {
     name: "get_credit_note",
+    operationType: "read" as const,
     description: "Get credit note. Returns the upstream resource envelope with all available fields.",
     requiredScopes: ["accounting.invoices.read"],
     inputSchema: s.object(
@@ -405,6 +429,7 @@ export const xeroAccountingReadActions: ActionDefinition[] = [
   },
   {
     name: "get_invoice_history",
+    operationType: "read" as const,
     description: "Get invoice history. An empty history does not prove the parent exists.",
     requiredScopes: ["accounting.invoices.read"],
     inputSchema: s.object(
@@ -417,6 +442,7 @@ export const xeroAccountingReadActions: ActionDefinition[] = [
   },
   {
     name: "get_manual_journal",
+    operationType: "read" as const,
     description: "Get manual journal. Returns the upstream resource envelope with all available fields.",
     requiredScopes: ["accounting.manualjournals.read"],
     inputSchema: s.object(
@@ -429,6 +455,7 @@ export const xeroAccountingReadActions: ActionDefinition[] = [
   },
   {
     name: "get_overpayment",
+    operationType: "read" as const,
     description: "Get overpayment. Returns the upstream resource envelope with all available fields.",
     requiredScopes: ["accounting.payments.read"],
     inputSchema: s.object(
@@ -441,6 +468,7 @@ export const xeroAccountingReadActions: ActionDefinition[] = [
   },
   {
     name: "get_prepayment",
+    operationType: "read" as const,
     description: "Get prepayment. Returns the upstream resource envelope with all available fields.",
     requiredScopes: ["accounting.payments.read"],
     inputSchema: s.object(
@@ -453,6 +481,7 @@ export const xeroAccountingReadActions: ActionDefinition[] = [
   },
   {
     name: "get_repeating_invoice",
+    operationType: "read" as const,
     description: "Get repeating invoice. Returns the upstream resource envelope with all available fields.",
     requiredScopes: ["accounting.invoices.read"],
     inputSchema: s.object(
@@ -468,6 +497,7 @@ export const xeroAccountingReadActions: ActionDefinition[] = [
   },
   {
     name: "get_tax_rate",
+    operationType: "read" as const,
     description: "Get tax rate. Returns the upstream resource envelope with all available fields.",
     requiredScopes: ["accounting.settings.read"],
     inputSchema: s.object(
@@ -480,6 +510,7 @@ export const xeroAccountingReadActions: ActionDefinition[] = [
   },
   {
     name: "get_user",
+    operationType: "read" as const,
     description: "Get user. Returns the upstream resource envelope with all available fields.",
     requiredScopes: ["accounting.settings.read"],
     inputSchema: s.object(
@@ -492,6 +523,7 @@ export const xeroAccountingReadActions: ActionDefinition[] = [
   },
   {
     name: "get_history",
+    operationType: "read" as const,
     description:
       "Read the history of an Accounting object. An empty history does not prove the parent exists. The connection needs the read scope for the selected entity.",
     requiredScopes: [

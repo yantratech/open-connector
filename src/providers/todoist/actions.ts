@@ -153,9 +153,9 @@ const listTasksInput = s.object(
 const taskBodyFields: Record<string, JsonSchema> = {
   content: nonEmpty("Todoist task title."),
   description: s.string("Todoist task description."),
-  projectId: nonEmpty("Project ID that will own the task."),
-  sectionId: nonEmpty("Section ID that will own the task."),
-  parentId: nonEmpty("Parent task ID."),
+  projectId: nonEmpty("Project ID that will own the task. On update, the task is moved there."),
+  sectionId: nonEmpty("Section ID that will own the task. On update, the task is moved there."),
+  parentId: nonEmpty("Parent task ID. On update, the task is moved under it."),
   order: s.integer("Task order."),
   labels: s.stringArray("Todoist label names to attach.", { minItems: 1 }),
   priority: s.integer("Todoist priority from 1 to 4.", { minimum: 1, maximum: 4 }),
@@ -177,10 +177,33 @@ const createTaskInput = s.object("The input payload for this action.", taskBodyF
   optional: Object.keys(taskBodyFields).filter((key) => key !== "content"),
 });
 
-const updateTaskInput = s.object(
-  "The input payload for this action.",
-  { taskId: nonEmpty("Todoist task ID."), ...taskBodyFields },
-  { optional: Object.keys(taskBodyFields) },
+const updateTaskInput = {
+  ...s.object(
+    "The input payload for this action.",
+    { taskId: nonEmpty("Todoist task ID."), ...taskBodyFields },
+    { optional: Object.keys(taskBodyFields) },
+  ),
+  not: {
+    anyOf: [
+      { required: ["projectId", "sectionId"] },
+      { required: ["projectId", "parentId"] },
+      { required: ["sectionId", "parentId"] },
+    ],
+  },
+};
+
+const moveTaskInput = s.requireExactlyOneProperty(
+  s.object(
+    "The input payload for this action. Set exactly one of projectId, sectionId or parentId.",
+    {
+      taskId: nonEmpty("Todoist task ID."),
+      projectId: nonEmpty("Project ID to move the task to."),
+      sectionId: nonEmpty("Section ID to move the task to."),
+      parentId: nonEmpty("Task ID to move the task under."),
+    },
+    { optional: ["projectId", "sectionId", "parentId"] },
+  ),
+  ["projectId", "sectionId", "parentId"],
 );
 
 const listCommentsInput = s.object(
@@ -234,6 +257,7 @@ const listLabelsInput = s.object(
 export const todoistActions: ActionDefinition[] = [
   defineProviderAction(service, {
     name: "get_current_user",
+    operationType: "read",
     description: "Get the current Todoist user profile.",
     requiredScopes: todoistOAuthScopes,
     inputSchema: noInput,
@@ -241,6 +265,7 @@ export const todoistActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "list_projects",
+    operationType: "read",
     description: "List Todoist projects visible to the connected account.",
     requiredScopes: todoistOAuthScopes,
     inputSchema: listProjectsInput,
@@ -248,6 +273,7 @@ export const todoistActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "get_project",
+    operationType: "read",
     description: "Get one Todoist project by ID.",
     requiredScopes: todoistOAuthScopes,
     inputSchema: projectLookup,
@@ -255,6 +281,7 @@ export const todoistActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "create_project",
+    operationType: "write",
     description: "Create a Todoist project.",
     requiredScopes: todoistOAuthScopes,
     inputSchema: createProjectInput,
@@ -262,6 +289,7 @@ export const todoistActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "update_project",
+    operationType: "write",
     description: "Update a Todoist project.",
     requiredScopes: todoistOAuthScopes,
     inputSchema: updateProjectInput,
@@ -269,6 +297,7 @@ export const todoistActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "list_sections",
+    operationType: "read",
     description: "List Todoist sections, optionally scoped to a project.",
     requiredScopes: todoistOAuthScopes,
     inputSchema: listSectionsInput,
@@ -276,6 +305,7 @@ export const todoistActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "get_section",
+    operationType: "read",
     description: "Get one Todoist section by ID.",
     requiredScopes: todoistOAuthScopes,
     inputSchema: sectionLookup,
@@ -283,6 +313,7 @@ export const todoistActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "create_section",
+    operationType: "write",
     description: "Create a Todoist section.",
     requiredScopes: todoistOAuthScopes,
     inputSchema: createSectionInput,
@@ -290,6 +321,7 @@ export const todoistActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "update_section",
+    operationType: "write",
     description: "Update a Todoist section.",
     requiredScopes: todoistOAuthScopes,
     inputSchema: updateSectionInput,
@@ -297,6 +329,7 @@ export const todoistActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "list_tasks",
+    operationType: "read",
     description: "List Todoist tasks using the API v1 filters.",
     requiredScopes: todoistOAuthScopes,
     inputSchema: listTasksInput,
@@ -304,6 +337,7 @@ export const todoistActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "get_task",
+    operationType: "read",
     description: "Get one Todoist task by ID.",
     requiredScopes: todoistOAuthScopes,
     inputSchema: taskLookup,
@@ -311,6 +345,7 @@ export const todoistActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "create_task",
+    operationType: "write",
     description: "Create a Todoist task.",
     requiredScopes: todoistOAuthScopes,
     inputSchema: createTaskInput,
@@ -318,13 +353,24 @@ export const todoistActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "update_task",
-    description: "Update a Todoist task.",
+    operationType: "write",
+    description:
+      "Update a Todoist task. Set at most one of projectId, sectionId or parentId. The move completes before other fields are updated.",
     requiredScopes: todoistOAuthScopes,
     inputSchema: updateTaskInput,
     outputSchema: s.object({ task: rawObject }),
   }),
   defineProviderAction(service, {
+    name: "move_task",
+    operationType: "write",
+    description: "Move a Todoist task to another project or section, or under another task.",
+    requiredScopes: todoistOAuthScopes,
+    inputSchema: moveTaskInput,
+    outputSchema: s.object({ task: rawObject }),
+  }),
+  defineProviderAction(service, {
     name: "close_task",
+    operationType: "destructive",
     description: "Close a Todoist task.",
     requiredScopes: todoistOAuthScopes,
     inputSchema: taskLookup,
@@ -332,6 +378,7 @@ export const todoistActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "list_comments",
+    operationType: "read",
     description: "List Todoist comments by task or project.",
     requiredScopes: todoistOAuthScopes,
     inputSchema: listCommentsInput,
@@ -339,6 +386,7 @@ export const todoistActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "get_comment",
+    operationType: "read",
     description: "Get one Todoist comment by ID.",
     requiredScopes: todoistOAuthScopes,
     inputSchema: commentLookup,
@@ -346,6 +394,7 @@ export const todoistActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "create_comment",
+    operationType: "write",
     description: "Create a Todoist comment on a task or project.",
     requiredScopes: todoistOAuthScopes,
     inputSchema: createCommentInput,
@@ -353,6 +402,7 @@ export const todoistActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "update_comment",
+    operationType: "write",
     description: "Update a Todoist comment.",
     requiredScopes: todoistOAuthScopes,
     inputSchema: updateCommentInput,
@@ -360,6 +410,7 @@ export const todoistActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "list_labels",
+    operationType: "read",
     description: "List Todoist labels visible to the connected account.",
     requiredScopes: todoistOAuthScopes,
     inputSchema: listLabelsInput,

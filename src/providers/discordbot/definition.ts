@@ -1,5 +1,6 @@
 import type { ProviderDefinition } from "../../core/types.ts";
 
+import { discordbotGuildActions } from "./actions-guilds.ts";
 import { discordbotActions } from "./actions.ts";
 
 const service = "discordbot";
@@ -7,6 +8,8 @@ const service = "discordbot";
 export const provider: ProviderDefinition = {
   service,
   displayName: "Discord Bot",
+  description:
+    "Discord as a bot in your server: sends and deletes messages and manages channels, members, roles and bans with the bot's own permissions.",
   categories: ["Communication", "Developer Tools"],
   authTypes: ["api_key"],
   auth: [
@@ -20,5 +23,5 @@ export const provider: ProviderDefinition = {
     },
   ],
   homepageUrl: "https://discord.com/developers/docs",
-  actions: discordbotActions,
+  actions: [...discordbotActions, ...discordbotGuildActions],
 };

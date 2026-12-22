@@ -1,6 +1,5 @@
-import type { CredentialValidationResult, ProviderExecutors } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
-import type { ApiKeyProviderContext } from "../provider-runtime.ts";
+import type { CredentialValidationResult, ProviderExecutors, ProviderProxyExecutor } from "../../core/types.ts";
+import type { ProviderActionHandlers, ApiKeyProviderContext } from "../provider-executors.ts";
 
 import {
   compactObject,
@@ -10,12 +9,9 @@ import {
   optionalString,
   requiredString,
 } from "../../core/cast.ts";
-import {
-  defineApiKeyProviderExecutors,
-  ProviderRequestError,
-  providerUserAgent,
-  requiredInputString,
-} from "../provider-runtime.ts";
+import { defineApiKeyProviderExecutors } from "../provider-executors.ts";
+import { defineProviderProxy } from "../provider-proxy.ts";
+import { ProviderRequestError, providerUserAgent, requiredInputString } from "../provider-runtime.ts";
 
 const service = "rebrandly";
 const rebrandlyApiBaseUrl = "https://api.rebrandly.com/v1";
@@ -24,7 +20,7 @@ const validationPath = "/account";
 type RebrandlyQueryValue = string | number | boolean | undefined;
 type RebrandlyActionHandler = (input: Record<string, unknown>, context: ApiKeyProviderContext) => Promise<unknown>;
 
-export const rebrandlyActionHandlers: ProviderActionHandlers<"rebrandly", RebrandlyActionHandler> = {
+const rebrandlyActionHandlers: ProviderActionHandlers<"rebrandly", RebrandlyActionHandler> = {
   async get_account(_input, context) {
     return {
       account: optionalRecord(await requestRebrandlyJson({ path: "/account", context, mode: "execute" })) ?? {},
@@ -144,7 +140,17 @@ export const rebrandlyActionHandlers: ProviderActionHandlers<"rebrandly", Rebran
 
 export const executors: ProviderExecutors = defineApiKeyProviderExecutors(service, rebrandlyActionHandlers);
 
-export async function validateRebrandlyCredential(
+export const proxy: ProviderProxyExecutor = defineProviderProxy({
+  service,
+  baseUrl: rebrandlyApiBaseUrl,
+  auth: { type: "api_key_header", name: "apikey" },
+  skipDnsValidation: true,
+  customizeRequest({ headers }) {
+    headers.set("accept", "application/json");
+  },
+});
+
+async function validateRebrandlyCredential(
   input: Record<string, string>,
   fetcher: typeof fetch,
   signal?: AbortSignal,
@@ -161,9 +167,7 @@ export async function validateRebrandlyCredential(
     profile: {
       accountId: accountId ?? "rebrandly-api-key",
       displayName: fullName ?? email ?? "Rebrandly API Key",
-      grantedScopes: [],
     },
-    grantedScopes: [],
     metadata: {
       validationEndpoint: validationPath,
       apiBaseUrl: rebrandlyApiBaseUrl,
@@ -184,7 +188,7 @@ export const credentialValidators = {
 };
 
 async function requestRebrandlyJson(input: {
-  context: Pick<ApiKeyProviderContext, "apiKey" | "fetcher" | "signal">;
+  context: ApiKeyProviderContext;
   path: string;
   mode: "validate" | "execute";
   method?: string;
@@ -204,9 +208,9 @@ async function requestRebrandlyJson(input: {
     response = await input.context.fetcher(url, {
       method: input.method ?? "GET",
       headers: {
-        apikey: input.context.apiKey,
+        "apikey": input.context.apiKey,
         ...(input.workspaceId ? { Workspace: input.workspaceId } : {}),
-        accept: "application/json",
+        "accept": "application/json",
         ...(input.body !== undefined ? { "content-type": "application/json" } : {}),
         "user-agent": providerUserAgent,
       },

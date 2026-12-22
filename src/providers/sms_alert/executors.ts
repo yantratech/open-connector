@@ -4,17 +4,17 @@ import type {
   ProviderExecutors,
   ProviderProxyExecutor,
 } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
 
 import { optionalInteger, optionalRecord, optionalString, requiredString } from "../../core/cast.ts";
+import { requireApiKeyCredential } from "../provider-credentials.ts";
+import { defineProviderExecutors } from "../provider-executors.ts";
+import { defineProviderProxy } from "../provider-proxy.ts";
 import {
   createProviderTimeout,
-  defineProviderProxy,
-  defineProviderExecutors,
   isAbortLikeError,
   providerUserAgent,
   ProviderRequestError,
-  requireApiKeyCredential,
   requiredInputString,
 } from "../provider-runtime.ts";
 
@@ -33,7 +33,7 @@ interface SmsAlertActionContext {
 
 type SmsAlertActionHandler = (input: Record<string, unknown>, context: SmsAlertActionContext) => Promise<unknown>;
 
-export const smsAlertActionHandlers: ProviderActionHandlers<"sms_alert", SmsAlertActionHandler> = {
+const smsAlertActionHandlers: ProviderActionHandlers<"sms_alert", SmsAlertActionHandler> = {
   get_credit_balance(_input, context) {
     return requestCreditBalance(context, "execute");
   },
@@ -111,7 +111,6 @@ export const credentialValidators: CredentialValidators = {
         accountId: "sms_alert",
         displayName: "SMS Alert API Key",
       },
-      grantedScopes: [],
       metadata: {
         apiBaseUrl: `${smsAlertApiOrigin}${smsAlertApiBasePath}`,
         validationEndpoint: "/creditstatus.json",
@@ -279,7 +278,7 @@ async function requestSmsAlert(input: {
     response = await input.context.fetcher(url, {
       method: input.method,
       headers: {
-        accept: "application/json",
+        "accept": "application/json",
         "user-agent": providerUserAgent,
       },
       signal: timeout.signal,

@@ -5,29 +5,28 @@ import type {
   ProviderExecutors,
   ProviderProxyExecutor,
 } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
-import type { ApiKeyProviderContext } from "../provider-runtime.ts";
+import type { ProviderActionHandlers, ApiKeyProviderContext } from "../provider-executors.ts";
 
 import { compactObject, optionalRecord, optionalString, requiredRecord } from "../../core/cast.ts";
 import { queryParams } from "../../core/request.ts";
+import { defineApiKeyProviderExecutors } from "../provider-executors.ts";
+import { defineProviderProxy } from "../provider-proxy.ts";
 import {
   createProviderTimeout,
-  defineApiKeyProviderExecutors,
-  defineProviderProxy,
   isAbortLikeError,
   providerUserAgent,
   ProviderRequestError,
   requiredInputString,
 } from "../provider-runtime.ts";
 
-export const flagsmithApiBaseUrl = "https://edge.api.flagsmith.com/api/v1";
+const flagsmithApiBaseUrl = "https://edge.api.flagsmith.com/api/v1";
 const service = "flagsmith";
 const flagsmithValidationPath = "/flags/";
 
 type FlagsmithRequestPhase = "validate" | "execute";
 type FlagsmithActionHandler = (input: Record<string, unknown>, context: ApiKeyProviderContext) => Promise<unknown>;
 
-export const flagsmithActionHandlers: ProviderActionHandlers<"flagsmith", FlagsmithActionHandler> = {
+const flagsmithActionHandlers: ProviderActionHandlers<"flagsmith", FlagsmithActionHandler> = {
   async list_flags(input, context) {
     const payload = await requestFlagsmithJson({
       path: "/flags/",
@@ -122,7 +121,6 @@ export const credentialValidators: CredentialValidators = {
         accountId: "flagsmith-environment-key",
         displayName: "Flagsmith Environment Key",
       },
-      grantedScopes: [],
       metadata: {
         apiBaseUrl: flagsmithApiBaseUrl,
         validationEndpoint: flagsmithValidationPath,
@@ -136,13 +134,13 @@ async function requestFlagsmithJson(input: {
   method: "GET" | "POST";
   query?: Record<string, QueryValue>;
   body?: Record<string, unknown>;
-  context: Pick<ApiKeyProviderContext, "apiKey" | "fetcher" | "signal">;
+  context: ApiKeyProviderContext;
   phase: FlagsmithRequestPhase;
 }): Promise<unknown> {
   const timeout = createProviderTimeout(input.context.signal);
   try {
     const headers = new Headers({
-      accept: "application/json",
+      "accept": "application/json",
       "user-agent": providerUserAgent,
       "x-environment-key": input.context.apiKey,
     });

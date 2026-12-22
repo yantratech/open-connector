@@ -1,13 +1,9 @@
-import type { ProviderActionHandlerSubset, ProviderRuntimeHandler } from "../provider-runtime.ts";
+import type { ProviderActionHandlerSubset, ProviderRuntimeHandler } from "../provider-executors.ts";
 import type { KandjiActionContext } from "./runtime-request.ts";
 
 import { looseArray, optionalInteger, optionalRecord, optionalString, recordOrEmpty } from "../../core/cast.ts";
-import {
-  mapProviderActionNames,
-  providerInputError,
-  requiredInputString,
-  requiredResponseRecord,
-} from "../provider-runtime.ts";
+import { mapProviderActionNames } from "../provider-executors.ts";
+import { providerInputError, requiredInputString, requiredResponseRecord } from "../provider-runtime.ts";
 import { prismCategories } from "./prism-categories.ts";
 import { kandjiPathSegment, readKandjiPage, requestKandjiJson } from "./runtime-request.ts";
 

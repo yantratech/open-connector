@@ -1,5 +1,5 @@
 import type { CredentialValidationResult } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
 import type { AliyunSlsCredential } from "./resources.ts";
 
 import { Buffer } from "node:buffer";
@@ -50,7 +50,7 @@ export interface AliyunSlsActionContext {
   now: () => Date;
 }
 
-export interface AliyunSlsRequestInput {
+interface AliyunSlsRequestInput {
   operation: string;
   endpoint: string;
   method: string;
@@ -61,7 +61,7 @@ export interface AliyunSlsRequestInput {
   bodyBytes?: Uint8Array;
 }
 
-export interface AliyunSlsJsonResponse {
+interface AliyunSlsJsonResponse {
   data: unknown;
   headers: Headers;
 }
@@ -129,12 +129,11 @@ export function validateAliyunSlsCredential(values: Record<string, string>): Cre
       accountId: credential.accessKeyId,
       displayName: `${credential.accessKeyId}@${credential.endpoint}`,
     },
-    grantedScopes: [],
   };
 }
 
 /** Send one signed SLS request and return its parsed JSON and response headers. */
-export async function requestAliyunSlsJson(
+async function requestAliyunSlsJson(
   context: AliyunSlsActionContext,
   input: AliyunSlsRequestInput,
 ): Promise<AliyunSlsJsonResponse> {
@@ -149,7 +148,7 @@ export async function requestAliyunSlsJson(
     credential: context.credential,
     date: context.now(),
     headers: {
-      accept: "application/json",
+      "accept": "application/json",
       "user-agent": providerUserAgent,
       ...headersToRecord(input.headers),
     },
@@ -159,7 +158,7 @@ export async function requestAliyunSlsJson(
   const requestInit: RequestInit = {
     method: input.method,
     headers: signed.headers,
-    redirect: "error",
+    redirect: "manual",
     signal: context.signal,
   };
   if (signed.bodyBytes.byteLength > 0) {
@@ -202,7 +201,7 @@ export async function requestAliyunSlsJson(
   }
 }
 
-export function buildAliyunSlsRequestUrl(
+function buildAliyunSlsRequestUrl(
   endpoint: string,
   project: string | undefined,
   path: string,

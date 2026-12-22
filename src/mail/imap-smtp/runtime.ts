@@ -17,11 +17,10 @@ import { join } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { assertPublicHttpUrl } from "../../core/request.ts";
-import {
-  defineProviderExecutors,
-  ProviderRequestError,
-  requireCustomCredential,
-} from "../../providers/provider-runtime.ts";
+import { isCloudflareWorkerRuntime } from "../../core/runtime-execution.ts";
+import { requireCustomCredential } from "../../providers/provider-credentials.ts";
+import { defineProviderExecutors } from "../../providers/provider-executors.ts";
+import { ProviderRequestError } from "../../providers/provider-runtime.ts";
 import { mailConnectionTimeoutMs, mailImapPort, mailMessageFetchByteLimit, mailSmtpPort } from "./config.ts";
 import { MailProtocolError } from "./errors.ts";
 import { sanitizeTempFileName } from "./temp-files.ts";
@@ -184,10 +183,6 @@ async function validateMailCredential(
   };
 }
 
-function isCloudflareWorkerRuntime(): boolean {
-  return typeof navigator === "object" && navigator.userAgent === "Cloudflare-Workers";
-}
-
 async function validateMailPhase(
   config: MailRuntimeConfig,
   phase: "imap" | "smtp",
@@ -304,10 +299,11 @@ export async function executeMailAction(
         };
       }
       case "get_email": {
-        const getInput = input as { folder?: string; uid: number };
+        const getInput = input as { folder?: string; uid: number; expectedUidValidity?: string };
         const folder = getInput.folder ?? defaultFolder;
         const message = await protocol.fetchMessage(credential, folder, getInput.uid, {
           maxBytes: mailMessageFetchByteLimit,
+          expectedUidValidity: getInput.expectedUidValidity,
         });
         return {
           folder,
@@ -837,6 +833,8 @@ export function mapProtocolError(
           400,
           `${config.displayName} message UID does not exist in the selected folder.`,
         );
+      case "uid_validity_mismatch":
+        return new ProviderRequestError(400, error.message);
       case "blocked_host":
         // The mailbox host came from the connected credential, so a host the
         // egress policy refuses is invalid input, not an upstream failure — the

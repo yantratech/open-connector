@@ -1,5 +1,5 @@
 import type { CredentialValidationResult } from "../../core/types.ts";
-import type { ApiKeyProviderContext, ProviderActionHandlers, ProviderRuntimeHandler } from "../provider-runtime.ts";
+import type { ApiKeyProviderContext, ProviderActionHandlers, ProviderRuntimeHandler } from "../provider-executors.ts";
 
 import {
   compactObject,
@@ -17,17 +17,20 @@ import {
 import {
   providerInputError,
   ProviderRequestError,
+  withRetryAfterSeconds,
   providerResponseError,
   providerUserAgent,
   readProviderJsonBody,
+  readProviderErrorBody,
   requiredInputString,
   requiredResponseRecord,
   runProviderRequest,
 } from "../provider-runtime.ts";
-import { defaultSeedanceModel, fastSeedanceModel } from "./actions.ts";
+import { defaultSeedanceModel } from "./actions.ts";
 
 export const seedanceApiBaseUrl = "https://ark.cn-beijing.volces.com/api/v3";
 const seedanceTasksPath = "contents/generations/tasks";
+const retiredSeedance20Pattern = /^doubao-seedance-2-0(?:$|[-_])/i;
 
 interface SeedanceImageInput {
   url: string;
@@ -48,9 +51,11 @@ interface SeedanceToolInput {
   type: "web_search";
 }
 
-export interface SeedanceSubmitInput {
+interface SeedanceSubmitInput {
   model: string;
   prompt?: string;
+  omniReferenceTaskType?: "auto" | "reference" | "edit" | "extend";
+  outputFormat?: "mp4" | "mov";
   images: SeedanceImageInput[];
   videos: SeedanceVideoInput[];
   audios: SeedanceAudioInput[];
@@ -145,33 +150,51 @@ export async function validateSeedanceCredential(
       accountId: "seedance:api_key",
       displayName: "Seedance API Key",
     },
-    grantedScopes: [],
     metadata: { apiBaseUrl: seedanceApiBaseUrl },
   };
 }
 
-export function readSeedanceSubmitInput(input: Record<string, unknown>): SeedanceSubmitInput {
+function readSeedanceSubmitInput(input: Record<string, unknown>): SeedanceSubmitInput {
   const images = readImages(input.images);
   const videos = readVideos(input.videos);
   const audios = readAudios(input.audios);
   const prompt = optionalString(input.prompt);
+  if (prompt && prompt.length > 10000) {
+    throw new ProviderRequestError(400, "prompt must not exceed 10000 characters");
+  }
   if (!prompt && images.length === 0 && videos.length === 0 && audios.length === 0) {
     throw new ProviderRequestError(400, "prompt or media input is required");
   }
-  if (audios.length > 0 && images.length === 0 && videos.length === 0) {
-    throw new ProviderRequestError(400, "audios require at least one image or video");
-  }
-  validateImageModes(images, videos, audios);
 
   const model = optionalString(input.model) ?? defaultSeedanceModel;
-  const resolution = readEnum(input.resolution, "resolution", ["480p", "720p", "1080p"], "720p");
-  if (model === fastSeedanceModel && resolution === "1080p") {
-    throw new ProviderRequestError(400, "Seedance 2.0 fast does not support 1080p resolution");
+  if (retiredSeedance20Pattern.test(model)) {
+    throw new ProviderRequestError(
+      400,
+      `Seedance 2.0 model ${model} is no longer supported; use ${defaultSeedanceModel}`,
+    );
   }
+  const resolution = readEnum(input.resolution, "resolution", ["480p", "720p", "1080p"], "720p");
+  const ratio = readEnum(input.ratio, "ratio", ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9", "adaptive"], "adaptive");
+  const omniReferenceTaskType = readEnum(input.omniReferenceTaskType, "omniReferenceTaskType", [
+    "auto",
+    "reference",
+    "edit",
+    "extend",
+  ]);
+  if (input.duration !== undefined && optionalInteger(input.duration) === undefined) {
+    throw new ProviderRequestError(400, "duration must be an integer");
+  }
+  const duration = optionalInteger(input.duration) ?? (omniReferenceTaskType === "edit" ? -1 : 5);
+  if (duration !== -1 && (duration < 4 || duration > 30)) {
+    throw new ProviderRequestError(400, "Seedance 2.5 duration must be -1 or an integer between 4 and 30");
+  }
+  validateImageModes(images, videos, audios, ratio, omniReferenceTaskType, duration);
 
   return {
     model,
     prompt,
+    omniReferenceTaskType,
+    outputFormat: readEnum(input.outputFormat, "outputFormat", ["mp4", "mov"]),
     images,
     videos,
     audios,
@@ -181,14 +204,14 @@ export function readSeedanceSubmitInput(input: Record<string, unknown>): Seedanc
     tools: readTools(input.tools),
     safetyIdentifier: optionalString(input.safetyIdentifier),
     resolution,
-    ratio: readEnum(input.ratio, "ratio", ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9", "adaptive"], "adaptive"),
-    duration: optionalInteger(input.duration) ?? 5,
+    ratio,
+    duration,
     seed: optionalInteger(input.seed),
     watermark: optionalBoolean(input.watermark) ?? false,
   };
 }
 
-export function buildSeedanceSubmitBody(input: SeedanceSubmitInput): Record<string, unknown> {
+function buildSeedanceSubmitBody(input: SeedanceSubmitInput): Record<string, unknown> {
   const content: Array<Record<string, unknown>> = [];
   if (input.prompt) content.push({ type: "text", text: input.prompt });
   for (const image of input.images) {
@@ -203,6 +226,8 @@ export function buildSeedanceSubmitBody(input: SeedanceSubmitInput): Record<stri
   return compactObject({
     model: input.model,
     content,
+    omni_reference_task_type: input.omniReferenceTaskType,
+    output_format: input.outputFormat,
     return_last_frame: input.returnLastFrame,
     execution_expires_after: input.executionExpiresAfter,
     generate_audio: input.generateAudio,
@@ -216,7 +241,7 @@ export function buildSeedanceSubmitBody(input: SeedanceSubmitInput): Record<stri
   });
 }
 
-export function normalizeSeedanceTask(payload: unknown, fallbackTaskId: string): Record<string, unknown> {
+function normalizeSeedanceTask(payload: unknown, fallbackTaskId: string): Record<string, unknown> {
   const record = requiredResponseRecord(payload, "task response");
   const taskId = optionalString(record.id) ?? fallbackTaskId;
   const status = requiredString(record.status, "status", providerResponseError);
@@ -226,7 +251,7 @@ export function normalizeSeedanceTask(payload: unknown, fallbackTaskId: string):
     createdAt: optionalInteger(record.created_at),
     updatedAt: optionalInteger(record.updated_at),
   };
-  if (status === "queued" || status === "running") {
+  if (status === "created" || status === "queued" || status === "running") {
     return { ...common, state: "processing", progress: optionalNumber(record.progress) };
   }
   if (status === "succeeded") {
@@ -264,18 +289,20 @@ async function requestArkJson(input: SeedanceRequestInput): Promise<unknown> {
     const response = await input.context.fetcher(url, {
       method: input.method,
       headers: {
-        accept: "application/json",
-        authorization: `Bearer ${input.context.apiKey}`,
+        "accept": "application/json",
+        "authorization": `Bearer ${input.context.apiKey}`,
         "content-type": "application/json",
         "user-agent": providerUserAgent,
       },
       body: input.body ? JSON.stringify(input.body) : undefined,
       signal,
     });
-    const payload = await readProviderJsonBody(response, {
-      emptyBody: {},
-      invalidJsonMessage: "Seedance returned an invalid JSON response",
-    });
+    const payload = response.ok
+      ? await readProviderJsonBody(response, {
+          emptyBody: {},
+          invalidJsonMessage: "Seedance returned an invalid JSON response",
+        })
+      : await readProviderErrorBody(response, "Seedance", signal);
     if (!response.ok) handleArkError(response, payload);
     return payload;
   });
@@ -290,7 +317,7 @@ function handleArkError(response: Response, payload: unknown): never {
     optionalString(record?.error) ??
     optionalString(nestedError?.message) ??
     `Seedance request failed with HTTP ${response.status}`;
-  const details = compactObject({ code, status: response.status });
+  const details = withRetryAfterSeconds(response, compactObject({ code, status: response.status }));
   if (response.status === 401 || response.status === 403)
     throw new ProviderRequestError(response.status, message, details);
   if (response.status === 400 || response.status === 404 || response.status === 422) {
@@ -337,6 +364,9 @@ function validateImageModes(
   images: SeedanceImageInput[],
   videos: SeedanceVideoInput[],
   audios: SeedanceAudioInput[],
+  ratio: SeedanceSubmitInput["ratio"],
+  omniReferenceTaskType: SeedanceSubmitInput["omniReferenceTaskType"],
+  duration: number,
 ): void {
   const firstFrames = images.filter((image) => image.role === "first_frame");
   const lastFrames = images.filter((image) => image.role === "last_frame");
@@ -346,12 +376,26 @@ function validateImageModes(
   if (frameMode && referenceMode) {
     throw new ProviderRequestError(400, "frame images cannot be mixed with reference images, videos, or audios");
   }
+  if (frameMode && ratio !== "adaptive") {
+    throw new ProviderRequestError(400, "Seedance 2.5 first/last frame mode only supports adaptive ratio");
+  }
   if (frameMode && images.length > 2) throw new ProviderRequestError(400, "frame mode supports at most two images");
   if (lastFrames.length > 0 && (images.length !== 2 || firstFrames.length !== 1 || lastFrames.length !== 1)) {
     throw new ProviderRequestError(400, "last frame mode requires one first_frame image and one last_frame image");
   }
   if (!referenceMode && images.length > 1 && lastFrames.length === 0) {
     throw new ProviderRequestError(400, "multiple frame images require first_frame and last_frame roles");
+  }
+  if (omniReferenceTaskType === "edit" || omniReferenceTaskType === "extend") {
+    if (videos.length === 0) {
+      throw new ProviderRequestError(400, "edit and extend tasks require at least one reference video");
+    }
+    if (ratio !== "adaptive") {
+      throw new ProviderRequestError(400, "edit and extend tasks require adaptive ratio");
+    }
+    if (omniReferenceTaskType === "edit" && duration !== -1) {
+      throw new ProviderRequestError(400, "edit tasks require duration -1");
+    }
   }
 }
 
@@ -386,7 +430,9 @@ function requireArkInteger(value: unknown, field: string): number {
   return integer;
 }
 
-function readEnum<T extends string>(value: unknown, field: string, values: readonly T[], fallback: T): T {
+function readEnum<T extends string>(value: unknown, field: string, values: readonly T[], fallback: T): T;
+function readEnum<T extends string>(value: unknown, field: string, values: readonly T[]): T | undefined;
+function readEnum<T extends string>(value: unknown, field: string, values: readonly T[], fallback?: T): T | undefined {
   if (value === undefined) return fallback;
   if (typeof value === "string" && values.includes(value as T)) return value as T;
   throw new ProviderRequestError(400, `${field} is invalid`);

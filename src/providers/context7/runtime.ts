@@ -1,6 +1,7 @@
 import type { CredentialValidationResult } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
-import type { ApiKeyProviderContext, ProviderFetch } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
+import type { ApiKeyProviderContext } from "../provider-executors.ts";
+import type { ProviderFetch } from "../provider-runtime.ts";
 
 import { optionalRecord, optionalString, requiredString } from "../../core/cast.ts";
 import {
@@ -14,7 +15,7 @@ import {
 } from "../provider-runtime.ts";
 
 export const context7ApiBaseUrl = "https://context7.com/api";
-export const context7ValidationEndpoint = "/v2/libs/search";
+const context7ValidationEndpoint = "/v2/libs/search";
 
 type Context7RequestPhase = "validate" | "execute";
 
@@ -40,7 +41,6 @@ export async function validateContext7Credential(input: {
     profile: {
       displayName: "Context7 API Key",
     },
-    grantedScopes: [],
     metadata: {
       apiBaseUrl: context7ApiBaseUrl,
       validationEndpoint: context7ValidationEndpoint,
@@ -100,8 +100,8 @@ async function requestContext7Json(input: {
     const response = await input.fetcher(url, {
       method: "GET",
       headers: {
-        accept: "application/json",
-        authorization: `Bearer ${input.apiKey}`,
+        "accept": "application/json",
+        "authorization": `Bearer ${input.apiKey}`,
         "user-agent": providerUserAgent,
       },
       signal: timeout.signal,

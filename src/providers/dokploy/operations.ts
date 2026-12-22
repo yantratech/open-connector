@@ -1,5 +1,5 @@
 // Generated in part by src/providers/dokploy/generate.ts.
-import type { JsonSchema } from "../../core/types.ts";
+import type { ActionOperationType, JsonSchema } from "../../core/types.ts";
 
 import { adminOperations } from "./operations/admin.ts";
 import { aiOperations } from "./operations/ai.ts";
@@ -50,14 +50,15 @@ import { userOperations } from "./operations/user.ts";
 import { volumeBackupsOperations } from "./operations/volume-backups.ts";
 import { whitelabelingOperations } from "./operations/whitelabeling.ts";
 
-export type DokployActionMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
-export type DokployOperationSupportStatus = "supported" | "unsupported";
+type DokployActionMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+type DokployOperationSupportStatus = "supported" | "unsupported";
 
 export interface DokployOperationDefinition {
   name: string;
   operationId?: string;
   tag?: string;
   description: string;
+  operationType: ActionOperationType;
   method: DokployActionMethod;
   path: string;
   pathFields: readonly string[];

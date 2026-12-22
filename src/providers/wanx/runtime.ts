@@ -1,5 +1,5 @@
 import type { CredentialValidationResult } from "../../core/types.ts";
-import type { ApiKeyProviderContext, ProviderActionHandlers, ProviderRuntimeHandler } from "../provider-runtime.ts";
+import type { ApiKeyProviderContext, ProviderActionHandlers, ProviderRuntimeHandler } from "../provider-executors.ts";
 
 import {
   compactObject,
@@ -15,9 +15,11 @@ import {
 } from "../../core/cast.ts";
 import {
   ProviderRequestError,
+  withRetryAfterSeconds,
   providerResponseError,
   providerUserAgent,
   readProviderJsonBody,
+  readProviderErrorBody,
   requiredInputString,
   requiredResponseRecord,
   runProviderRequest,
@@ -45,7 +47,7 @@ export const wanxActionHandlers: ProviderActionHandlers<"wanx", ProviderRuntimeH
   },
 };
 
-export function buildImageBody(input: Record<string, unknown>): Record<string, unknown> {
+function buildImageBody(input: Record<string, unknown>): Record<string, unknown> {
   const images = optionalStringArray(input.images) ?? [];
   return {
     model: optionalString(input.model) ?? defaultImageModel,
@@ -68,7 +70,18 @@ export function buildImageBody(input: Record<string, unknown>): Record<string, u
   };
 }
 
+const wanxMediaLimits: Record<string, number> = {
+  first_frame: 1,
+  last_frame: 1,
+  reference_image: 10,
+  reference_video: 5,
+  reference_audio: 5,
+  file: 1,
+  link: 1,
+};
+
 export function buildVideoBody(input: Record<string, unknown>): Record<string, unknown> {
+  const prompt = optionalString(input.prompt);
   const media =
     input.media === undefined
       ? undefined
@@ -76,22 +89,57 @@ export function buildVideoBody(input: Record<string, unknown>): Record<string, u
           type: requiredString(item.type, "media.type", inputError),
           url: requiredString(item.url, "media.url", inputError),
         }));
+  if (!prompt && (!media || media.length === 0)) {
+    throw inputError("prompt or media is required");
+  }
+  const duration = input.duration === undefined ? 5 : optionalInteger(input.duration);
+  if (duration === undefined || (duration !== -1 && (duration < 2 || duration > 30))) {
+    throw inputError("duration must be -1 or an integer between 2 and 30");
+  }
+  const promptExtend = optionalBoolean(input.promptExtend) ?? true;
+  if (media) {
+    const counts = new Map<string, number>();
+    for (const item of media) {
+      counts.set(item.type, (counts.get(item.type) ?? 0) + 1);
+    }
+    for (const [type, maxCount] of Object.entries(wanxMediaLimits)) {
+      if ((counts.get(type) ?? 0) > maxCount) {
+        throw inputError(`Too many ${type} items`);
+      }
+    }
+    const hasFirst = (counts.get("first_frame") ?? 0) > 0;
+    const hasLast = (counts.get("last_frame") ?? 0) > 0;
+    if (hasLast && !hasFirst) {
+      throw inputError("A last frame requires a first frame");
+    }
+    if ((hasFirst || hasLast) && [...counts.keys()].some((type) => type !== "first_frame" && type !== "last_frame")) {
+      throw inputError("Frame and reference modes cannot be combined");
+    }
+    const hasFile = (counts.get("file") ?? 0) > 0;
+    const hasLink = (counts.get("link") ?? 0) > 0;
+    if (hasFile && hasLink) {
+      throw inputError("File and link inputs cannot be combined");
+    }
+    if ((hasFile || hasLink) && !promptExtend) {
+      throw inputError("File and link inputs require prompt extension");
+    }
+  }
   return {
     model: optionalString(input.model) ?? defaultVideoModel,
-    input: compactObject({ prompt: optionalString(input.prompt), media }),
+    input: compactObject({ prompt, media }),
     parameters: compactObject({
       resolution: optionalString(input.resolution) ?? "1080P",
       ratio: optionalString(input.ratio) ?? "adaptive",
-      duration: optionalInteger(input.duration) ?? 5,
+      duration,
       audio: optionalBoolean(input.audio) ?? true,
-      prompt_extend: optionalBoolean(input.promptExtend) ?? true,
+      prompt_extend: promptExtend,
       watermark: optionalBoolean(input.watermark) ?? false,
       seed: optionalInteger(input.seed),
     }),
   };
 }
 
-export function normalizeImageResponse(payload: Record<string, unknown>): Record<string, unknown> {
+function normalizeImageResponse(payload: Record<string, unknown>): Record<string, unknown> {
   const output = requiredResponseRecord(payload.output, "output");
   const usage = requiredResponseRecord(payload.usage, "usage");
   const images = objectArray(output.choices, "output.choices", providerResponseError).flatMap((choice) => {
@@ -123,7 +171,7 @@ export function normalizeVideoTask(payload: unknown, fallbackTaskId: string): Re
       state: "succeeded",
       videoUrl: requiredString(output.video_url, "output.video_url", providerResponseError),
       duration: optionalNumber(usage?.duration) ?? optionalNumber(usage?.output_video_duration),
-      resolution: optionalScalarString(usage?.SR),
+      resolution: normalizeWanxResolution(optionalScalarString(usage?.SR)),
       ratio: optionalString(usage?.ratio),
     });
   }
@@ -149,7 +197,6 @@ export async function validateWanxCredential(
   }
   return {
     profile: { accountId: "wanx:api_key", displayName: "Wanx Model Studio API Key" },
-    grantedScopes: [],
     metadata: { apiBaseUrl: wanxApiBaseUrl },
   };
 }
@@ -166,8 +213,8 @@ async function requestJson(
     const response = await context.fetcher(new URL(path, `${wanxApiBaseUrl}/`), {
       method,
       headers: compactHeaders({
-        accept: "application/json",
-        authorization: `Bearer ${context.apiKey}`,
+        "accept": "application/json",
+        "authorization": `Bearer ${context.apiKey}`,
         "content-type": body ? "application/json" : undefined,
         "user-agent": providerUserAgent,
         "x-dashscope-async": asynchronous ? "enable" : undefined,
@@ -175,10 +222,12 @@ async function requestJson(
       body: body ? JSON.stringify(body) : undefined,
       signal,
     });
-    const payload = await readProviderJsonBody(response, {
-      emptyBody: {},
-      invalidJsonMessage: "Wanx returned an invalid JSON response",
-    });
+    const payload = response.ok
+      ? await readProviderJsonBody(response, {
+          emptyBody: {},
+          invalidJsonMessage: "Wanx returned an invalid JSON response",
+        })
+      : await readProviderErrorBody(response, "Wanx", signal);
     if (!response.ok) handleError(response, payload);
     return payload;
   });
@@ -191,12 +240,21 @@ function handleError(response: Response, payload: unknown): never {
   const message =
     optionalString(record?.message) ??
     optionalString(output?.message) ??
+    optionalString(optionalRecord(record?.error)?.message) ??
+    optionalString(payload) ??
     `Wanx request failed with HTTP ${response.status}`;
-  const details = compactObject({ code, status: response.status });
+  const details = withRetryAfterSeconds(response, compactObject({ code, status: response.status }));
   if (response.status === 400 || response.status === 404 || response.status === 422)
     throw new ProviderRequestError(response.status === 404 ? 404 : 400, message, details, "invalid_input");
   if (response.status === 429) throw new ProviderRequestError(429, message, details);
   throw new ProviderRequestError(response.status >= 500 ? 502 : response.status, message, details);
+}
+
+function normalizeWanxResolution(value: string | undefined): string | undefined {
+  // Upstream usage.SR can omit the trailing "P" (e.g. 480) or use lowercase (e.g. 720p).
+  const normalized = value?.toUpperCase();
+  if (!normalized) return undefined;
+  return normalized.endsWith("P") || normalized.endsWith("K") ? normalized : `${normalized}P`;
 }
 
 function inputError(message: string): ProviderRequestError {

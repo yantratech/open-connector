@@ -13,12 +13,14 @@ import {
 export const drataDirectoryActions: ActionDefinition[] = [
   {
     name: "list_roles",
+    operationType: "read" as const,
     description: "List account roles.",
     inputSchema: s.object("List account roles.", { ...drataPageProperties }, { required: [] }),
     outputSchema: drataPageOutput,
   },
   {
     name: "get_role",
+    operationType: "read" as const,
     description: "Get an account role.",
     inputSchema: s.object(
       "Get an account role.",
@@ -29,6 +31,7 @@ export const drataDirectoryActions: ActionDefinition[] = [
   },
   {
     name: "list_users",
+    operationType: "read" as const,
     description: "List users, optionally restricted to members of a role. User IDs and personnel IDs are distinct.",
     inputSchema: s.object(
       "List users, optionally restricted to members of a role. User IDs and personnel IDs are distinct.",
@@ -39,6 +42,7 @@ export const drataDirectoryActions: ActionDefinition[] = [
   },
   {
     name: "get_user",
+    operationType: "read" as const,
     description: "Get a user by user ID.",
     inputSchema: s.object(
       "Get a user by user ID.",
@@ -49,6 +53,7 @@ export const drataDirectoryActions: ActionDefinition[] = [
   },
   {
     name: "list_control_library",
+    operationType: "read" as const,
     description: "Search reusable control templates. Availability depends on the account plan.",
     inputSchema: s.object(
       "Search reusable control templates. Availability depends on the account plan.",
@@ -72,6 +77,7 @@ export const drataDirectoryActions: ActionDefinition[] = [
   },
   {
     name: "get_control_library_item",
+    operationType: "read" as const,
     description: "Get a reusable control template.",
     inputSchema: s.object(
       "Get a reusable control template.",
@@ -82,6 +88,7 @@ export const drataDirectoryActions: ActionDefinition[] = [
   },
   {
     name: "list_risk_library",
+    operationType: "read" as const,
     description: "Search risk templates for a register.",
     inputSchema: s.object(
       "Search risk templates for a register.",
@@ -92,6 +99,7 @@ export const drataDirectoryActions: ActionDefinition[] = [
   },
   {
     name: "get_risk_library_item",
+    operationType: "read" as const,
     description: "Get a risk template by its library ID.",
     inputSchema: s.object(
       "Get a risk template by its library ID.",
@@ -102,6 +110,7 @@ export const drataDirectoryActions: ActionDefinition[] = [
   },
   {
     name: "get_control_requirement_comparison",
+    operationType: "read" as const,
     description: "Compare requirement mappings across controls. Empty mappings alone do not prove a control exists.",
     inputSchema: s.object(
       "Compare requirement mappings across controls. Empty mappings alone do not prove a control exists.",
@@ -112,6 +121,7 @@ export const drataDirectoryActions: ActionDefinition[] = [
   },
   {
     name: "get_device",
+    operationType: "read" as const,
     description: "Get a device and optionally expand its personnel, connection and apps.",
     inputSchema: s.object(
       "Get a device and optionally expand its personnel, connection and apps.",
@@ -122,6 +132,7 @@ export const drataDirectoryActions: ActionDefinition[] = [
   },
   {
     name: "list_device_apps",
+    operationType: "read" as const,
     description: "List a device's installedApp records without guessing separate product and version fields.",
     inputSchema: s.object(
       "List a device's installedApp records without guessing separate product and version fields.",
@@ -132,6 +143,7 @@ export const drataDirectoryActions: ActionDefinition[] = [
   },
   {
     name: "list_connection_devices",
+    operationType: "read" as const,
     description: "List devices imported by one connection.",
     inputSchema: s.object(
       "List devices imported by one connection.",
@@ -149,6 +161,7 @@ export const drataDirectoryActions: ActionDefinition[] = [
   },
   {
     name: "list_devices_v2",
+    operationType: "read" as const,
     description: "List a bounded page of devices, or follow pages within maxResults.",
     inputSchema: s.object(
       "List a bounded page of devices, or follow pages within maxResults.",

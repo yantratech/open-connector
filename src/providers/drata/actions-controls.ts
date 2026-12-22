@@ -23,6 +23,7 @@ const note = s.string("The note text.", { minLength: 1, maxLength: 768 });
 export const drataControlActions: ActionDefinition[] = [
   {
     name: "create_control",
+    operationType: "write" as const,
     description: "Create a control in the selected workspace.",
     inputSchema: s.object(
       "The new control.",
@@ -33,6 +34,7 @@ export const drataControlActions: ActionDefinition[] = [
   },
   {
     name: "modify_control",
+    operationType: "write" as const,
     description: "Change a workspace control's details.",
     inputSchema: s.object(
       "The control changes.",
@@ -43,24 +45,28 @@ export const drataControlActions: ActionDefinition[] = [
   },
   {
     name: "add_control_owner",
+    operationType: "write" as const,
     description: "Assign a user as a control owner.",
     inputSchema: s.requiredObject("The owner assignment.", { ...controlProperties, userId: id }),
     outputSchema: drataRecordOutput,
   },
   {
     name: "modify_control_owners",
+    operationType: "write" as const,
     description: "Replace all owners assigned to a control.",
     inputSchema: s.requiredObject("The replacement owners.", { ...controlProperties, userIds: s.array(id) }),
     outputSchema: drataRecordOutput,
   },
   {
     name: "remove_control_owner",
+    operationType: "destructive" as const,
     description: "Remove an owner from a control.",
     inputSchema: s.requiredObject("The owner to remove.", { ...controlProperties, ownerId: id }),
     outputSchema: s.unknown("The removal response."),
   },
   {
     name: "list_control_owners",
+    operationType: "read" as const,
     description: "Read the owners assigned to a control.",
     inputSchema: s.object(
       "The control owner query.",
@@ -71,24 +77,28 @@ export const drataControlActions: ActionDefinition[] = [
   },
   {
     name: "create_control_note",
+    operationType: "write" as const,
     description: "Add a note to a workspace control.",
     inputSchema: s.requiredObject("The control note.", { ...controlProperties, comment: note }),
     outputSchema: drataRecordOutput,
   },
   {
     name: "update_control_note",
+    operationType: "write" as const,
     description: "Replace a control note's text.",
     inputSchema: s.requiredObject("The note changes.", { ...controlProperties, noteId: id, comment: note }),
     outputSchema: drataRecordOutput,
   },
   {
     name: "delete_control_note",
+    operationType: "destructive" as const,
     description: "Delete a control note.",
     inputSchema: s.requiredObject("The note to delete.", { ...controlProperties, noteId: id }),
     outputSchema: s.unknown("The deletion response."),
   },
   {
     name: "list_control_notes",
+    operationType: "read" as const,
     description: "Read notes attached to a workspace control.",
     inputSchema: s.object(
       "The control notes query.",
@@ -99,6 +109,7 @@ export const drataControlActions: ActionDefinition[] = [
   },
   {
     name: "list_control_mapped_requirements",
+    operationType: "read" as const,
     description: "Read framework requirements mapped to a control.",
     inputSchema: s.object(
       "The control requirements query.",

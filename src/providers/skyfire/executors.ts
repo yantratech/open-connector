@@ -1,11 +1,10 @@
 import type { CredentialValidators, ProviderExecutors, ProviderProxyExecutor } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
-import type { ApiKeyProviderContext } from "../provider-runtime.ts";
+import type { ProviderActionHandlers, ApiKeyProviderContext } from "../provider-executors.ts";
 
 import { compactObject, optionalInteger, optionalRecord, optionalString } from "../../core/cast.ts";
+import { defineApiKeyProviderExecutors } from "../provider-executors.ts";
+import { defineProviderProxy } from "../provider-proxy.ts";
 import {
-  defineApiKeyProviderExecutors,
-  defineProviderProxy,
   ProviderRequestError,
   providerUserAgent,
   requiredInputString,
@@ -19,7 +18,7 @@ const skyfireValidationPath = "/api/v1/tokens/00000000-0000-0000-0000-0000000000
 type SkyfireRequestPhase = "validate" | "execute";
 type SkyfireActionHandler = (input: Record<string, unknown>, context: ApiKeyProviderContext) => Promise<unknown>;
 
-export const skyfireActionHandlers: ProviderActionHandlers<"skyfire", SkyfireActionHandler> = {
+const skyfireActionHandlers: ProviderActionHandlers<"skyfire", SkyfireActionHandler> = {
   get_all_services(_input, context) {
     return listServices("/api/v1/directory/services", context);
   },
@@ -62,8 +61,7 @@ export const credentialValidators: CredentialValidators = {
     });
 
     return {
-      profile: { accountId: "api_key", displayName: "Skyfire API Key", grantedScopes: [] },
-      grantedScopes: [],
+      profile: { accountId: "api_key", displayName: "Skyfire API Key" },
       metadata: {
         apiBaseUrl: skyfireApiBaseUrl,
         validationEndpoint: skyfireValidationPath,
@@ -114,7 +112,7 @@ function validateCreateTokenInput(input: Record<string, unknown>): void {
 
 async function requestSkyfireJson(input: {
   path: string;
-  context: Pick<ApiKeyProviderContext, "apiKey" | "fetcher" | "signal">;
+  context: ApiKeyProviderContext;
   phase: SkyfireRequestPhase;
   method?: "GET" | "POST";
   body?: Record<string, unknown>;
@@ -142,7 +140,7 @@ async function requestSkyfireJson(input: {
 
 function skyfireHeaders(apiKey: string, extraHeaders: Record<string, string>): Record<string, string> {
   return {
-    accept: "application/json",
+    "accept": "application/json",
     "skyfire-api-key": apiKey,
     "user-agent": providerUserAgent,
     ...extraHeaders,

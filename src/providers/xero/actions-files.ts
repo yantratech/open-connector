@@ -15,6 +15,7 @@ const entity = { entity_type: s.stringEnum(xeroAttachmentEntities), entity_id: i
 export const xeroFileActions: ActionDefinition[] = [
   {
     name: "upload_file",
+    operationType: "write" as const,
     description: "Upload one transit file to Xero Files or a selected folder. Maximum 10 MB.",
     requiredScopes: ["files"],
     inputSchema: s.object(
@@ -25,6 +26,7 @@ export const xeroFileActions: ActionDefinition[] = [
   },
   {
     name: "list_files",
+    operationType: "read" as const,
     description: "List Xero Files with bounded pagination.",
     requiredScopes: ["files.read"],
     inputSchema: s.object({ tenant_id: id, ...page }, { required: [] }),
@@ -32,6 +34,7 @@ export const xeroFileActions: ActionDefinition[] = [
   },
   {
     name: "get_file",
+    operationType: "read" as const,
     description: "Get file metadata.",
     requiredScopes: ["files.read"],
     inputSchema: s.object({ tenant_id: id, file_id: id }, { required: ["file_id"] }),
@@ -39,6 +42,7 @@ export const xeroFileActions: ActionDefinition[] = [
   },
   {
     name: "create_folder",
+    operationType: "write" as const,
     description: "Create a folder in Xero Files.",
     requiredScopes: ["files"],
     inputSchema: s.object(
@@ -49,6 +53,7 @@ export const xeroFileActions: ActionDefinition[] = [
   },
   {
     name: "list_folders",
+    operationType: "read" as const,
     description: "List folders in Xero Files.",
     requiredScopes: ["files.read"],
     inputSchema: s.object({ tenant_id: id, sort: s.string() }, { required: [] }),
@@ -56,6 +61,7 @@ export const xeroFileActions: ActionDefinition[] = [
   },
   {
     name: "get_folder",
+    operationType: "read" as const,
     description: "Get folder metadata.",
     requiredScopes: ["files.read"],
     inputSchema: s.object({ tenant_id: id, folder_id: id }, { required: ["folder_id"] }),
@@ -63,6 +69,7 @@ export const xeroFileActions: ActionDefinition[] = [
   },
   {
     name: "get_files_inbox",
+    operationType: "read" as const,
     description: "Get the Files inbox folder and its inbound email address.",
     requiredScopes: ["files.read"],
     inputSchema: s.object({ tenant_id: id }, { required: [] }),
@@ -70,6 +77,7 @@ export const xeroFileActions: ActionDefinition[] = [
   },
   {
     name: "create_file_association",
+    operationType: "write" as const,
     description:
       "Associate a Files document with an Accounting object. ObjectType and ObjectGroup use distinct Xero vocabularies; omit them to let Xero infer the type.",
     requiredScopes: ["files"],
@@ -158,6 +166,7 @@ export const xeroFileActions: ActionDefinition[] = [
   },
   {
     name: "list_file_associations",
+    operationType: "read" as const,
     description: "List objects associated with a file.",
     requiredScopes: ["files.read"],
     inputSchema: s.object({ tenant_id: id, file_id: id }, { required: ["file_id"] }),
@@ -165,6 +174,7 @@ export const xeroFileActions: ActionDefinition[] = [
   },
   {
     name: "list_object_associations",
+    operationType: "read" as const,
     description: "List files associated with an object.",
     requiredScopes: ["files.read"],
     inputSchema: s.object({ tenant_id: id, object_id: id, ...page }, { required: ["object_id"] }),
@@ -172,6 +182,7 @@ export const xeroFileActions: ActionDefinition[] = [
   },
   {
     name: "get_file_associations_count",
+    operationType: "read" as const,
     description: "Get association counts for up to 50 objects.",
     requiredScopes: ["files.read"],
     inputSchema: s.object(
@@ -182,6 +193,7 @@ export const xeroFileActions: ActionDefinition[] = [
   },
   {
     name: "delete_file_association",
+    operationType: "destructive" as const,
     description: "Unlink a file from an object. The file itself is retained.",
     requiredScopes: ["files"],
     inputSchema: s.object({ tenant_id: id, file_id: id, object_id: id }, { required: ["file_id", "object_id"] }),
@@ -189,6 +201,7 @@ export const xeroFileActions: ActionDefinition[] = [
   },
   {
     name: "list_attachments",
+    operationType: "read" as const,
     description:
       "List Accounting attachment metadata. Returned API URLs require Xero authorization; use download_attachment for a usable transit URL.",
     requiredScopes: ["accounting.attachments.read"],
@@ -197,6 +210,7 @@ export const xeroFileActions: ActionDefinition[] = [
   },
   {
     name: "get_attachment",
+    operationType: "read" as const,
     description: "Get metadata for one attachment on an Accounting object.",
     requiredScopes: ["accounting.attachments.read"],
     inputSchema: s.object(
@@ -207,6 +221,7 @@ export const xeroFileActions: ActionDefinition[] = [
   },
   {
     name: "upload_attachment",
+    operationType: "write" as const,
     description:
       "Upload raw transit-file bytes to an Accounting object. A matching filename replaces the existing attachment. include_online applies only to accounts-receivable invoices and credit notes.",
     requiredScopes: ["accounting.attachments"],
@@ -218,6 +233,7 @@ export const xeroFileActions: ActionDefinition[] = [
   },
   {
     name: "download_attachment",
+    operationType: "read" as const,
     description: "Download exactly one attachment ID or filename into transit storage.",
     requiredScopes: ["accounting.attachments.read"],
     inputSchema: s.object(
@@ -228,6 +244,7 @@ export const xeroFileActions: ActionDefinition[] = [
   },
   {
     name: "download_document_pdf",
+    operationType: "read" as const,
     description: "Download an Accounting document PDF into transit storage.",
     requiredScopes: ["accounting.invoices.read"],
     inputSchema: s.object(
@@ -242,6 +259,7 @@ export const xeroFileActions: ActionDefinition[] = [
   },
   {
     name: "download_file_content",
+    operationType: "read" as const,
     description: "Download the bytes of a Xero Files document into transit storage.",
     requiredScopes: ["files.read"],
     inputSchema: s.object({ tenant_id: id, file_id: id }, { required: ["file_id"] }),
@@ -249,6 +267,7 @@ export const xeroFileActions: ActionDefinition[] = [
   },
   {
     name: "get_invoice_online_url",
+    operationType: "read" as const,
     description: "Get the shareable online invoice URL.",
     requiredScopes: ["accounting.invoices.read"],
     inputSchema: s.object({ tenant_id: id, invoice_id: id }, { required: ["invoice_id"] }),

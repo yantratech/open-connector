@@ -1,4 +1,4 @@
-import type { ProviderActionHandlerSubset, ProviderRuntimeHandler } from "../provider-runtime.ts";
+import type { ProviderActionHandlerSubset, ProviderRuntimeHandler } from "../provider-executors.ts";
 import type { DrataActionContext } from "./runtime-request.ts";
 
 import { looseArray, optionalInteger, optionalRecord, recordOrEmpty } from "../../core/cast.ts";

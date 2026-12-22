@@ -1,12 +1,12 @@
 import type { CredentialValidators, ProviderExecutors, ProviderProxyExecutor } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
-import type { ApiKeyProviderContext } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
+import type { ApiKeyProviderContext } from "../provider-executors.ts";
 
 import { compactObject, optionalNumber, optionalRecord, optionalString } from "../../core/cast.ts";
+import { defineApiKeyProviderExecutors } from "../provider-executors.ts";
+import { defineProviderProxy } from "../provider-proxy.ts";
 import {
   createProviderTimeout,
-  defineApiKeyProviderExecutors,
-  defineProviderProxy,
   providerUserAgent,
   ProviderRequestError,
   readProviderTextBody,
@@ -28,7 +28,7 @@ interface BreezyHrRequestInput {
   readonly phase: BreezyHrPhase;
 }
 
-export const breezyHrActionHandlers: ProviderActionHandlers<"breezy_hr", BreezyHrActionHandler> = {
+const breezyHrActionHandlers: ProviderActionHandlers<"breezy_hr", BreezyHrActionHandler> = {
   async get_current_user(_input, context) {
     const raw = await requestBreezyHrJson({
       path: "/user",
@@ -188,7 +188,6 @@ export const credentialValidators: CredentialValidators = {
         accountId,
         displayName: accountLabel,
       },
-      grantedScopes: [],
       metadata: compactObject({
         userId: optionalString(user._id),
         emailAddress: optionalString(user.email_address),
@@ -213,8 +212,8 @@ async function requestBreezyHrJson(input: BreezyHrRequestInput) {
     const response = await input.fetcher(url, {
       method: "GET",
       headers: {
-        accept: "application/json",
-        authorization: input.apiKey,
+        "accept": "application/json",
+        "authorization": input.apiKey,
         "user-agent": providerUserAgent,
       },
       signal: timeout.signal,

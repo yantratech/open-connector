@@ -1,11 +1,11 @@
-import type { ApiKeyActionRequest, ProviderActionHandlers } from "../provider-runtime.ts";
+import type { ApiKeyActionRequest, ProviderActionHandlers } from "../provider-executors.ts";
 import type { ProductlaneActionName } from "./actions.ts";
 
 import { requiredString } from "../../core/cast.ts";
 import { encodePathSegment } from "../../core/request.ts";
 import { providerInputError, ProviderRequestError, providerUserAgent } from "../provider-runtime.ts";
 
-export interface ProductlaneCredentialCheck {
+interface ProductlaneCredentialCheck {
   providerAccountId?: string;
   accountLabel: string;
   providerScopes: string[];
@@ -13,7 +13,7 @@ export interface ProductlaneCredentialCheck {
 }
 
 export const productlaneApiBaseUrl = "https://productlane.com/api/v2";
-export const productlaneValidationPath = "/me";
+const productlaneValidationPath = "/me";
 
 type ProductlaneActionContext = {
   apiKey: string;
@@ -32,7 +32,7 @@ type ProductlaneRequestOptions = {
   body?: unknown;
 };
 
-export const productlaneActionHandlers: ProviderActionHandlers<"productlane", ProductlaneActionHandler> = {
+const productlaneActionHandlers: ProviderActionHandlers<"productlane", ProductlaneActionHandler> = {
   get_authenticated_identity(_input, context) {
     return requestProductlaneJson({
       path: productlaneValidationPath,
@@ -208,8 +208,8 @@ async function requestProductlaneJson(options: ProductlaneRequestOptions) {
   }
 
   const headers: Record<string, string> = {
-    accept: "application/json",
-    authorization: `Bearer ${options.apiKey}`,
+    "accept": "application/json",
+    "authorization": `Bearer ${options.apiKey}`,
     "user-agent": providerUserAgent,
   };
   if (options.body !== undefined) {

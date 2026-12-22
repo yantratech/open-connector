@@ -33,9 +33,8 @@ export function providerIconsPlugin(options: ProviderIconsPluginOptions = {}): P
       cachedModule ??= options.iconUrls
         ? Promise.resolve(serializeProviderIcons(options.iconUrls))
         : loadProviderIconsModule().catch((error: unknown) => {
-            this.warn(
-              `Optional provider icon catalogue unavailable; using provider icons and fallbacks: ${error instanceof Error ? error.message : String(error)}`,
-            );
+            const reason = error instanceof Error ? error.message : String(error);
+            this.warn(`Provider icon catalog unavailable: ${reason}. Using default provider icons.`);
             return serializeProviderIcons({});
           });
       return cachedModule;

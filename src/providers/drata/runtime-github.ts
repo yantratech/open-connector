@@ -1,4 +1,4 @@
-import type { ProviderActionHandlerSubset, ProviderRuntimeHandler } from "../provider-runtime.ts";
+import type { ProviderActionHandlerSubset, ProviderRuntimeHandler } from "../provider-executors.ts";
 import type { DrataActionContext } from "./runtime-request.ts";
 
 import { optionalInteger, optionalRecord, optionalString, recordOrEmpty } from "../../core/cast.ts";
@@ -125,8 +125,8 @@ async function githubRequest(
     for (const [key, value] of Object.entries(query)) if (value !== undefined) url.searchParams.set(key, value);
     const response = await context.fetcher(url, {
       headers: {
-        authorization: `Bearer ${token}`,
-        accept: "application/vnd.github+json",
+        "authorization": `Bearer ${token}`,
+        "accept": "application/vnd.github+json",
         "user-agent": "OpenConnector",
         "x-github-api-version": "2022-11-28",
       },

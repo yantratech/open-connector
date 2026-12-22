@@ -30,6 +30,7 @@ const transactionTypes = [
 export const revolutActions: ActionDefinition[] = [
   defineProviderAction(service, {
     name: "list_accounts",
+    operationType: "read",
     description:
       "List Revolut Business accounts and their current balances. Revolut exposes one balance figure rather than an available/pending split.",
     requiredScopes: [revolutReadScope],
@@ -42,6 +43,7 @@ export const revolutActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "get_account",
+    operationType: "read",
     description: "Get one Revolut Business account, optionally including its bank-detail routes.",
     requiredScopes: [revolutReadScope],
     inputSchema: s.object(
@@ -62,6 +64,7 @@ export const revolutActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "list_transactions",
+    operationType: "read",
     description:
       "List Revolut Business transactions newest first. Declined, failed, and reverted rows are not settled money movement.",
     requiredScopes: [revolutReadScope],
@@ -87,6 +90,7 @@ export const revolutActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "get_transaction",
+    operationType: "read",
     description: "Get one Revolut Business transaction, including its legs and state.",
     requiredScopes: [revolutReadScope],
     inputSchema: s.object("The Revolut transaction lookup.", {
@@ -96,6 +100,7 @@ export const revolutActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "list_counterparties",
+    operationType: "read",
     description: "List saved Revolut counterparties. sort_code requires account_no, and bic requires iban.",
     requiredScopes: [revolutReadScope],
     inputSchema: s.object(
@@ -120,6 +125,7 @@ export const revolutActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "get_counterparty",
+    operationType: "read",
     description: "Get one Revolut counterparty, including its receiving accounts and cards.",
     requiredScopes: [revolutReadScope],
     inputSchema: s.object("The Revolut counterparty lookup.", {
@@ -129,6 +135,7 @@ export const revolutActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "create_payment_draft",
+    operationType: "write",
     description:
       "Create one inert payment draft. This action cannot send money: a human must approve the draft in Revolut Business. It validates the payee and paying account and fails closed if duplicate drafts cannot be checked.",
     requiredScopes: [revolutReadScope, revolutWriteScope],
@@ -156,6 +163,7 @@ export const revolutActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "list_payment_drafts",
+    operationType: "read",
     description:
       "List pending payment drafts created through the Revolut API. App-created drafts are outside this action's duplicate-check boundary.",
     requiredScopes: [revolutReadScope],
@@ -164,6 +172,7 @@ export const revolutActions: ActionDefinition[] = [
   }),
   defineProviderAction(service, {
     name: "get_payment_draft",
+    operationType: "read",
     description: "Get one Revolut payment draft and its payment details.",
     requiredScopes: [revolutReadScope],
     inputSchema: s.object("The Revolut payment draft lookup.", {

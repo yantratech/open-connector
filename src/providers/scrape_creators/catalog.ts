@@ -9,7 +9,7 @@ const catalogTtlMs = 60_000;
 const staleTtlMs = 60 * 60_000;
 const maxDocumentBytes = 12 * 1024 * 1024;
 
-export interface ScrapeCreatorsEndpoint {
+interface ScrapeCreatorsEndpoint {
   method: "GET" | "POST";
   path: string;
   category: string;
@@ -133,7 +133,7 @@ async function fetchOpenApi(fetcher: typeof fetch) {
   try {
     const response = await fetcher(openApiUrl, {
       headers: { accept: "application/json" },
-      redirect: "error",
+      redirect: "manual",
       signal: timeout.signal,
     });
     if (!response.ok)

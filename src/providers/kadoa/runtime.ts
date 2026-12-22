@@ -3,7 +3,7 @@ import type { KadoaActionName } from "./actions.ts";
 import { optionalRecord, optionalString } from "../../core/cast.ts";
 import { createProviderTimeout, ProviderRequestError, providerUserAgent } from "../provider-runtime.ts";
 
-export interface KadoaCredentialCheck {
+interface KadoaCredentialCheck {
   providerAccountId?: string;
   accountLabel: string;
   providerScopes: string[];
@@ -146,7 +146,7 @@ async function requestKadoaObject(input: {
     const response = await input.fetcher(buildKadoaUrl(input.path, input.query), {
       method: "GET",
       headers: {
-        accept: "application/json",
+        "accept": "application/json",
         "user-agent": providerUserAgent,
         "x-api-key": input.apiKey,
       },

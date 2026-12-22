@@ -1,6 +1,6 @@
 import type { CredentialValidationResult } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
-import type { ProviderRuntimeHandler } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
+import type { ProviderRuntimeHandler } from "../provider-executors.ts";
 
 import { Buffer } from "node:buffer";
 import {
@@ -24,7 +24,7 @@ const passcreatorPassPath = "/api/v3/pass";
 const passcreatorValidationPath = "/api/pass-template";
 const passcreatorDefaultRequestTimeoutMs = 60_000;
 
-export interface PasscreatorActionContext {
+interface PasscreatorActionContext {
   apiKey: string;
   fetcher: typeof fetch;
   signal?: AbortSignal;
@@ -105,7 +105,6 @@ export async function validatePasscreatorCredential(
       accountId: "passcreator_api_key",
       displayName: "Passcreator API Key",
     },
-    grantedScopes: [],
     metadata: compactObject({
       apiBaseUrl: passcreatorApiBaseUrl,
       validationEndpoint: passcreatorValidationPath,
@@ -129,8 +128,8 @@ async function requestPasscreatorJson(input: {
       const response = await input.fetcher(input.url, {
         method: input.method,
         headers: {
-          accept: "application/json",
-          authorization: input.apiKey,
+          "accept": "application/json",
+          "authorization": input.apiKey,
           ...(input.body ? { "content-type": "application/json" } : {}),
           "user-agent": providerUserAgent,
         },

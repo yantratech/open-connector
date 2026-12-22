@@ -1,4 +1,4 @@
-import type { JsonSchema } from "../../core/types.ts";
+import type { ActionDefinition, JsonSchema } from "../../core/types.ts";
 
 import { s } from "../../core/json-schema.ts";
 import { browserOperations } from "./operations/browser.ts";
@@ -18,10 +18,11 @@ import { tiktokOperations } from "./operations/tiktok.ts";
 import { xOperations } from "./operations/x.ts";
 import { youtubeOperations } from "./operations/youtube.ts";
 
-export type UnifapiActionMethod = "GET" | "POST";
+type UnifapiActionMethod = "GET" | "POST";
 
-export interface UnifapiOperation {
+interface UnifapiOperation {
   name: string;
+  operationType: ActionDefinition["operationType"];
   operationId: string;
   description: string;
   method: UnifapiActionMethod;

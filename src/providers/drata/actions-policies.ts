@@ -16,6 +16,7 @@ const versionInput = s.object(
 export const drataPolicyActions: ActionDefinition[] = [
   {
     name: "list_policies_v2",
+    operationType: "read" as const,
     description: "Read policies through the current policy API.",
     inputSchema: s.object("The policy query.", {
       ...drataPageProperties,
@@ -27,6 +28,7 @@ export const drataPolicyActions: ActionDefinition[] = [
   },
   {
     name: "get_policy",
+    operationType: "read" as const,
     description: "Read a policy and its expanded relationships.",
     inputSchema: s.object(
       "The policy lookup.",
@@ -37,12 +39,14 @@ export const drataPolicyActions: ActionDefinition[] = [
   },
   {
     name: "get_policy_approval_configuration",
+    operationType: "read" as const,
     description: "Read the approval rules configured for a policy.",
     inputSchema: policyInput,
     outputSchema: drataRecordOutput,
   },
   {
     name: "list_policy_versions",
+    operationType: "read" as const,
     description: "Read versions of a policy with publication-state filters.",
     inputSchema: s.object(
       "The policy versions query.",
@@ -53,12 +57,14 @@ export const drataPolicyActions: ActionDefinition[] = [
   },
   {
     name: "get_policy_version",
+    operationType: "read" as const,
     description: "Read one policy version and its publication state.",
     inputSchema: versionInput,
     outputSchema: drataRecordOutput,
   },
   {
     name: "get_policy_version_content",
+    operationType: "read" as const,
     description:
       "Read a policy version's HTML and identifying metadata. Check its publication state before treating draft content as active company policy.",
     inputSchema: versionInput,
@@ -73,6 +79,7 @@ export const drataPolicyActions: ActionDefinition[] = [
   },
   {
     name: "list_policy_actions",
+    operationType: "read" as const,
     description: "Read the actions currently available for a policy.",
     inputSchema: s.object(
       "The policy actions query.",
@@ -83,6 +90,7 @@ export const drataPolicyActions: ActionDefinition[] = [
   },
   {
     name: "perform_policy_action",
+    operationType: "write" as const,
     description:
       "Submit, approve, publish, discard or request changes to a policy. Publication and override approval require explicit authorization.",
     inputSchema: s.object(
@@ -106,6 +114,7 @@ export const drataPolicyActions: ActionDefinition[] = [
   },
   {
     name: "list_user_assigned_policies",
+    operationType: "read" as const,
     description:
       "Read policies assigned to a user, including current-policy metadata so stale acknowledgments can be identified.",
     inputSchema: s.object(
@@ -117,6 +126,7 @@ export const drataPolicyActions: ActionDefinition[] = [
   },
   {
     name: "acknowledge_assigned_policy",
+    operationType: "write" as const,
     description: "Record a user's authorized acknowledgment of an assigned policy.",
     inputSchema: s.object(
       "The policy acknowledgment.",

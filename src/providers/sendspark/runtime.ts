@@ -4,8 +4,9 @@ import type {
   ProviderExecutors,
   ResolvedCredential,
 } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
-import type { ProviderExecutorDefinition, ProviderFetch, ProviderRuntimeHandler } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
+import type { ProviderExecutorDefinition, ProviderRuntimeHandler } from "../provider-executors.ts";
+import type { ProviderFetch } from "../provider-runtime.ts";
 
 import {
   compactObject,
@@ -16,13 +17,9 @@ import {
   optionalString,
   requiredString,
 } from "../../core/cast.ts";
-import {
-  defineProviderExecutors,
-  providerUserAgent,
-  ProviderRequestError,
-  requireApiKeyCredential,
-  requiredInputString,
-} from "../provider-runtime.ts";
+import { requireApiKeyCredential } from "../provider-credentials.ts";
+import { defineProviderExecutors } from "../provider-executors.ts";
+import { providerUserAgent, ProviderRequestError, requiredInputString } from "../provider-runtime.ts";
 
 const service = "sendspark";
 export const sendsparkApiBaseUrl: string = "https://api-gw.sendspark.com";
@@ -39,7 +36,7 @@ interface SendsparkContext {
 
 type SendsparkActionHandler = ProviderRuntimeHandler<SendsparkContext>;
 
-export const sendsparkActionHandlers: ProviderActionHandlers<"sendspark", SendsparkActionHandler> = {
+const sendsparkActionHandlers: ProviderActionHandlers<"sendspark", SendsparkActionHandler> = {
   list_dynamic_campaigns(input, context) {
     return listDynamicCampaigns(input, context);
   },
@@ -57,7 +54,7 @@ export const sendsparkActionHandlers: ProviderActionHandlers<"sendspark", Sendsp
   },
 };
 
-export const sendsparkExecutorDefinition: ProviderExecutorDefinition<SendsparkContext> = {
+const sendsparkExecutorDefinition: ProviderExecutorDefinition<SendsparkContext> = {
   service: "sendspark",
   skipDnsValidation: true,
   handlers: sendsparkActionHandlers,
@@ -93,7 +90,6 @@ export async function validateSendsparkCredential(
       accountId: "api_key",
       displayName: "Sendspark API Key",
     },
-    grantedScopes: [],
     metadata: compactObject({
       apiBaseUrl: sendsparkApiBaseUrl,
       validationEndpoint: sendsparkHealthPath,
@@ -264,7 +260,7 @@ async function sendsparkRequestJson(
 
 function sendsparkHeaders(context: SendsparkContext, hasBody: boolean): Record<string, string> {
   return compactObject({
-    accept: "application/json",
+    "accept": "application/json",
     "content-type": hasBody ? "application/json" : undefined,
     "user-agent": providerUserAgent,
     "x-api-key": context.workspaceApiKey,

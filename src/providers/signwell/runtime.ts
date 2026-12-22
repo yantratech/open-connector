@@ -1,18 +1,18 @@
 import type { CredentialValidationResult } from "../../core/types.ts";
-import type { ProviderActionHandlers } from "../provider-runtime.ts";
-import type { ApiKeyProviderContext } from "../provider-runtime.ts";
+import type { ProviderActionHandlers } from "../provider-executors.ts";
+import type { ApiKeyProviderContext } from "../provider-executors.ts";
 
 import { compactObject, optionalBoolean, optionalRecord, optionalString } from "../../core/cast.ts";
 import {
-  createProviderTimeout,
-  isAbortLikeError,
+  readProviderErrorTextBody,
+  runProviderRequest,
   providerUserAgent,
   ProviderRequestError,
+  providerInputError,
 } from "../provider-runtime.ts";
 
 const signwellApiBaseUrl = "https://www.signwell.com";
 const signwellValidationPath = "/api/v1/me";
-const signwellDefaultTimeoutMs = 30_000;
 
 type SignwellPhase = "validate" | "execute";
 type SignwellActionHandler = (input: Record<string, unknown>, context: ApiKeyProviderContext) => Promise<unknown>;
@@ -65,7 +65,6 @@ export async function validateSignwellCredential(
       accountId: `${accountId}:${userId}`,
       displayName: accountLabel,
     },
-    grantedScopes: [],
     metadata: compactObject({
       validationEndpoint: signwellValidationPath,
       role: optionalString(payload.role),
@@ -258,16 +257,14 @@ async function requestSignwellJson<T>(input: {
   body?: Record<string, unknown>;
   signal?: AbortSignal;
 }): Promise<T> {
-  const timeoutHandle = createProviderTimeout(input.signal, signwellDefaultTimeoutMs);
-
-  try {
+  return runProviderRequest({ label: "SignWell", signal: input.signal }, async (signal) => {
     const response = await input.fetcher(new URL(input.path, signwellApiBaseUrl), {
       method: input.method ?? "GET",
       headers: buildHeaders(input.apiKey, input.body ? { "content-type": "application/json" } : {}),
       body: input.body ? JSON.stringify(input.body) : undefined,
-      signal: timeoutHandle.signal,
+      signal,
     });
-    const payload = await readPayload(response);
+    const payload = await readPayload(response, signal);
 
     if (!response.ok) {
       throw createSignwellError(response.status, payload, input.phase);
@@ -283,38 +280,22 @@ async function requestSignwellJson<T>(input: {
     }
 
     return record as T;
-  } catch (error) {
-    if (error instanceof ProviderRequestError) {
-      throw error;
-    }
-
-    if (timeoutHandle.didTimeout() || isAbortLikeError(error)) {
-      throw new ProviderRequestError(
-        504,
-        `SignWell request timed out after ${Math.max(1, Math.ceil(signwellDefaultTimeoutMs / 1000))} seconds`,
-      );
-    }
-
-    throw new ProviderRequestError(
-      502,
-      error instanceof Error ? `SignWell request failed: ${error.message}` : "SignWell request failed",
-    );
-  } finally {
-    timeoutHandle.cleanup();
-  }
+  });
 }
 
 function buildHeaders(apiKey: string, extraHeaders: Record<string, string>): Record<string, string> {
   return {
-    accept: "application/json",
+    "accept": "application/json",
     "x-api-key": apiKey,
     "user-agent": providerUserAgent,
     ...extraHeaders,
   };
 }
 
-async function readPayload(response: Response): Promise<unknown> {
-  const text = await response.text().catch(() => "");
+async function readPayload(response: Response, signal: AbortSignal): Promise<unknown> {
+  const text = response.ok
+    ? await response.text()
+    : await readProviderErrorTextBody(response, "signwell error response", signal);
   if (!text.trim()) {
     return null;
   }
@@ -333,13 +314,13 @@ function createSignwellError(status: number, payload: unknown, phase: SignwellPh
     return new ProviderRequestError(429, message);
   }
   if (phase === "validate" && (status === 401 || status === 403)) {
-    return new ProviderRequestError(400, message);
+    return providerInputError(message);
   }
   if (phase === "execute" && (status === 401 || status === 403)) {
     return new ProviderRequestError(401, message);
   }
   if (status === 404 || status === 400 || status === 422) {
-    return new ProviderRequestError(400, message);
+    return providerInputError(message);
   }
   if (status >= 400 && status < 500) {
     return new ProviderRequestError(status, message);
